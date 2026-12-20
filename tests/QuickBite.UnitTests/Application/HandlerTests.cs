@@ -77,7 +77,7 @@ public class RestaurantHandlerTests
         await app.Get<SetRestaurantOpenStatusHandler>().HandleAsync(restaurant.Id, false, default);
 
         Assert.Equal(OrderStatus.Placed, order.Status);
-        Assert.Equal(1, app.Store.Orders.Count);
+        Assert.Single(app.Store.Orders);
     }
 }
 

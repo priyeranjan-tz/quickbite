@@ -56,9 +56,14 @@ dotnet test tests/QuickBite.UnitTests          # fast, no Docker needed
 dotnet test tests/QuickBite.IntegrationTests   # needs Docker
 ```
 
-* **Unit tests** (`tests/QuickBite.UnitTests`) - domain rules (delivery-fee boundaries, price snapshot, the whole status transition truth table, cancellation reason), request validation, paging, the services on an in-memory EF context, and the exception-to-status mapping.
+* **Unit tests** (`tests/QuickBite.UnitTests`) - no Docker, no database, about 3 seconds:
+  * **Domain** - delivery-fee boundaries, price snapshot, the whole status transition truth table, cancellation reason, the value objects (`Money`, `Quantity`, `Email`) and the domain events an order records.
+  * **Application** - every use-case handler, run against hand-written **fakes of the ports** (no EF Core), including that events reach their handlers after the save and that a failing event handler cannot undo a committed order.
+  * **Architecture** - tests that fail the build if the dependency rule is broken (see section 4).
+  * Request validation, paging and the exception-to-status mapping.
 * **Integration tests** (`tests/QuickBite.IntegrationTests`) - the real API (`WebApplicationFactory`) on top of a **throw-away PostgreSQL started by Testcontainers** (`postgres:17-alpine`, pulled automatically the first time), with the real migrations applied. They cover every story's acceptance criteria and every 400/404/409/422 outcome, plus:
   * **Race conditions** - customer cancels while the manager starts preparing, simultaneous sign-ups with one email: exactly one request wins, nobody gets a 500.
+  * **Events only after a successful commit** - the order id exists when `OrderPlaced` is handled, and when two requests race only the one that committed is announced.
   * **One query per order view** (a SQL command counter proves US-11 AC3).
   * **Database guarantees** - order history cannot be deleted, inconsistent money is refused even if the application is bypassed.
   * **Sprint 2 upgrade** - builds a database exactly as Sprint 1 left it, fills it with data, applies the new migrations and checks nothing was lost (see section 6).
@@ -113,33 +118,62 @@ Two judgement calls inside that convention:
 
 ### The parts and why they are split this way
 
+QuickBite follows **Clean Architecture** with the **DDD** building blocks (Class 9). One rule decides everything:
+source-code dependencies point inward only.
+
 ```
-src/
-  QuickBite.Domain          entities, enums, business exceptions        (depends on nothing)
-  QuickBite.Application     use-case services, DTOs + validation, paging (depends on Domain)
-  QuickBite.Infrastructure  EF Core + PostgreSQL, migrations, seed data  (depends on Application, Domain)
-  QuickBite.Api             controllers, exception handler, Program.cs   (composition root)
-tests/
-  QuickBite.UnitTests
-  QuickBite.IntegrationTests
+        Api  ──────►  Infrastructure  ──────►  Application  ──────►  Domain
+ (controllers,        (EF Core, Npgsql,        (use-case handlers,    (aggregates, value objects,
+  Program.cs,          repositories,            DTOs, ports,           domain events, repository
+  composition root)    queries, migrations)     event handlers)        interfaces)   depends on nothing
 ```
 
-* **Domain** holds the rules that make QuickBite *QuickBite*: `Order.Place` (restaurant open? dishes valid? snapshot names and prices, work out subtotal / fee / total), `Order.AdvanceTo` / `Order.Cancel` (the lifecycle state machine) and `DeliveryFeePolicy`. They are plain C# with no database or web types, so they are tested exhaustively in milliseconds and cannot be bypassed by a controller.
-* **Application** orchestrates a use case: load what is needed, ask the domain to apply the rules, save, log. It sees the database only through `IQuickBiteDbContext`, so it knows nothing about Npgsql or migrations. DTOs and their validation attributes live here too.
-* **Infrastructure** is everything that talks to PostgreSQL. It can be swapped or upgraded without touching a rule.
-* **Api** is deliberately thin: controllers are one-liners that call a service. There is **no try/catch in any controller** - one `IExceptionHandler` (`GlobalExceptionHandler`) maps `NotFoundException` to 404, `ConflictException` to 409, `BusinessRuleException` to 422 and everything else to 500 (logged with `LogError`, never leaked).
+```
+src/
+  QuickBite.Domain          Order, Dish, Restaurant, Customer, Money, Email, Quantity, events, repository ports
+  QuickBite.Application     one handler per use case, request/response DTOs, IUnitOfWork, query ports, event handlers
+  QuickBite.Infrastructure  DbContext (= unit of work), repositories, query implementations, migrations, seed data
+  QuickBite.Api             thin controllers, GlobalExceptionHandler, Program.cs (wires it all together)
+tests/
+  QuickBite.UnitTests         domain, handlers (on fakes), architecture rules
+  QuickBite.IntegrationTests  the real API on a real PostgreSQL
+```
+
+**What goes where**
+
+| Thing | Lives in | Why |
+|---|---|---|
+| Business rules (`Order.Place`, `AdvanceTo`, `Cancel`, delivery fee) | Domain | testable with no database or web server; a controller cannot bypass them |
+| `Money`, `Email`, `Quantity` | Domain (value objects) | an invalid value cannot exist: negative money, a fraction of a paisa, quantity 11 are refused at construction |
+| `IRestaurantRepository`, `IDishRepository`, `ICustomerRepository`, `IOrderRepository` | Domain (interfaces) | the *domain* says what it needs from storage; one per aggregate root, no `Update`, no generic `IRepository<T>` |
+| `PlaceOrderHandler`, `CancelOrderHandler`, ... (16 use cases) | Application | load an aggregate, ask it to act, commit through `IUnitOfWork`, return a DTO. No rules, no EF Core |
+| Read models (`IOrderQueries`, `IMenuQueries`, ...) | interfaces in Application, SQL in Infrastructure | lists and detail screens project straight to DTOs instead of loading aggregates |
+| `OrderPlaced`, `OrderStatusChanged`, `OrderCancelled` | Domain (events); their handlers in Application | the aggregate records a fact; logging (and, later, notifications) reacts to it |
+| EF Core mapping, repositories, migrations, `DbContext` | Infrastructure | the only project that knows PostgreSQL exists |
+| Controllers, `GlobalExceptionHandler` | Api | translate HTTP to a handler call and exceptions to status codes |
+
+**Life of a request** - `POST /api/orders`: `OrdersController` calls `PlaceOrderHandler` -> the handler checks the customer and loads the restaurant and dishes through repository ports -> `Order.Place(...)` applies every rule, snapshots names and prices and *records* `OrderPlaced` -> `IUnitOfWork.SaveChangesAsync` writes one transaction -> **after the commit** the events are dispatched, so `LogOrderPlaced` logs the order with the id PostgreSQL just assigned -> the handler returns an `OrderResponse` read straight from SQL.
+
+**Aggregates** are consistency boundaries with one door each. `Order` owns its `OrderItem` lines (a private list exposed as `IReadOnlyCollection`), and refers to the customer, restaurant and dishes **by id**, never by object. Entities have private setters and private constructors, so the only way to change one is a method that checks the rules.
+
+**The architecture is enforced, not just documented.** `tests/QuickBite.UnitTests/Architecture` fails the build if: Domain references anything (another project, EF Core, ASP.NET, `Microsoft.Extensions`); Application references EF Core, Npgsql, ASP.NET or Infrastructure; a controller depends on anything but handlers; an entity gets a public setter or a mutable collection; an aggregate holds another aggregate as an object; a repository grows `Update`/`Delete`/`IQueryable`; a handler takes a concrete class instead of a port.
+
+* **Domain** is plain C#: no packages at all. `Order.Place` / `AdvanceTo` / `Cancel` are the whole lifecycle state machine.
+* **Application** knows the database only through ports, so it has no reference to EF Core or Npgsql. Request DTOs carry their validation attributes (`[Required]`, `[Range]`, ...) because they are the use-case *commands*; the 400-vs-422 split is that attributes answer 400 before a handler runs, and the domain answers 422 for rules the request shape cannot express.
+* **Infrastructure** can be swapped or upgraded without touching a rule. Value objects are mapped onto the same columns as before (`Money` -> `numeric(12,2)`, `Quantity` -> `integer`, `Email` -> `text`), so adopting them was **not a schema change** - an EF probe migration came out empty.
+* **Api** is deliberately thin. There is **no try/catch in any controller** - one `IExceptionHandler` (`GlobalExceptionHandler`) maps `NotFoundException` to 404, `ConflictException` to 409, `BusinessRuleException` (including `InvalidValueException`) to 422 and everything else to 500 (logged with `LogError`, never leaked).
 
 ### Decisions worth knowing about
 
 * **An order is a financial record.** `order_items` stores its own copy of the dish name, unit price and line total. Editing or renaming a dish later cannot change an order (US-06 AC2), and a test proves it. The order stores subtotal, fee and total; a database `CHECK` guarantees `total = subtotal + fee` and `line total = price x quantity`.
-* **Money** is `decimal` end to end and `numeric(12,2)` in the database - never `double`. Prices with more than 2 decimals are rejected (400) rather than silently rounded.
+* **Money** is the `Money` value object (a `decimal` inside) and `numeric(12,2)` in the database - never `double`. Prices with more than 2 decimals are rejected (400 from the API, and again by the domain as a 422 if anything skips validation) rather than silently rounded.
 * **Order history is permanent.** All foreign keys from orders to customers, restaurants and dishes are `ON DELETE RESTRICT`, dishes are never deleted (only switched unavailable), and the API has no delete endpoints. Even a manual `DELETE` of a customer or restaurant that has orders is refused by PostgreSQL (tested).
 * **Case-insensitive unique email** is enforced by a unique index on a normalised (lower-case) column - so it holds even when two sign-ups race. The friendly pre-check gives a nice message; the index is the guarantee, and its violation is translated into the same 409.
 * **No lost updates.** `orders` uses PostgreSQL's `xmin` as an optimistic-concurrency token. If a customer cancels while the manager starts preparing, exactly one succeeds and the other gets 409.
-* **Paging** is one generic `PagedResult<T>` plus one `IQueryable<T>` extension (`ToPagedResultAsync`), used by all three list endpoints. Every list has a deterministic `ORDER BY` with the id as tie-breaker so pages never overlap or skip rows.
+* **Paging** is one generic `PagedResult<T>` (Application) plus one `IQueryable<T>` extension (`ToPagedResultAsync`, in Infrastructure next to EF Core), used by all three list endpoints. Every list has a deterministic `ORDER BY` with the id as tie-breaker so pages never overlap or skip rows.
 * **One query per order.** `GET /api/orders/{id}` projects the order, restaurant, customer and all lines in a single SQL statement; the history list projects summaries (including the dish count) and never loads lines.
 * **Delivery fee is configuration** (`Delivery:Fee`, `Delivery:FreeDeliveryThreshold`, defaults 40 and 500), validated at start-up so a nonsense value stops the app rather than mis-charging customers.
-* **Structured logging** uses `ILogger<T>` message templates: order placed (ids and amounts), status changed (from / to), unexpected errors (with the exception).
+* **Structured logging** uses `ILogger<T>` message templates: order placed (ids and amounts), status changed (from / to), unexpected errors (with the exception). The first two are **domain-event handlers**: they run only after the order is committed and never for a change the database refused, and a handler that fails is logged instead of turning a successful request into an error.
 * **No authentication** (out of scope). "Platform admin", "restaurant manager" and "customer" are therefore the same open API; the paths are grouped by what each role does.
 
 ### Settings
@@ -160,13 +194,13 @@ Any key can be overridden with an environment variable, for example `Delivery__F
 
 | Story | Code | Main tests |
 |---|---|---|
-| US-01 to US-04 | `Restaurants/RestaurantService`, `RestaurantsController` | `RestaurantEndpointsTests`, `RestaurantServiceTests` |
-| US-05 to US-08, US-15 | `Menu/MenuService`, `DishesController`, `Dish` | `MenuEndpointsTests`, `VegetarianDishesTests`, `MenuServiceTests` |
-| US-09 | `Customers/CustomerService`, `CustomersController` | `CustomerEndpointsTests`, `CustomerServiceTests` |
-| US-10, US-11 | `Order.Place`, `DeliveryFeePolicy`, `Orders/OrderService` | `PlaceOrderTests`, `DeliveryFeeConfigurationTests`, `OrderPlacementTests`, `DeliveryFeePolicyTests` |
-| US-12 | `OrderService.GetHistoryAsync` | `OrderLifecycleTests` (history), `OrderServiceTests` |
-| US-13, US-14, US-16 | `Order.AdvanceTo`, `Order.Cancel` | `OrderLifecycleTests` (unit + integration), `CancellationReasonTests` |
-| Non-functional | `GlobalExceptionHandler`, `Paging.cs`, `ILogger<T>` in services | `GlobalExceptionHandlerTests`, `PagingTests`, `ErrorHandlingAndPersistenceTests` |
+| US-01 to US-04 | `Restaurant`, `Restaurants/RestaurantHandlers.cs`, `RestaurantsController` | `RestaurantEndpointsTests`, `RestaurantHandlerTests` |
+| US-05 to US-08, US-15 | `Dish`, `Menu/MenuHandlers.cs`, `DishesController` | `MenuEndpointsTests`, `VegetarianDishesTests`, `MenuHandlerTests` |
+| US-09 | `Customer`, `Email`, `Customers/CustomerHandlers.cs`, `CustomersController` | `CustomerEndpointsTests`, `CustomerHandlerTests`, `EmailTests` |
+| US-10, US-11 | `Order.Place`, `DeliveryFeePolicy`, `Money`, `Orders/PlaceOrderHandler` | `PlaceOrderTests`, `DeliveryFeeConfigurationTests`, `OrderPlacementTests`, `DeliveryFeePolicyTests`, `MoneyTests` |
+| US-12 | `GetOrderHistoryHandler`, `OrderQueries` (Infrastructure) | `OrderLifecycleTests` (history), `OrderHandlerTests` |
+| US-13, US-14, US-16 | `Order.AdvanceTo`, `Order.Cancel`, `AdvanceOrderStatusHandler`, `CancelOrderHandler` | `OrderLifecycleTests` (unit + integration), `CancellationReasonTests` |
+| Non-functional | `GlobalExceptionHandler`, `PagedResult<T>` + `ToPagedResultAsync`, domain events + `ILogger<T>` in `OrderLoggingHandlers.cs` | `GlobalExceptionHandlerTests`, `PagingTests`, `ErrorHandlingAndPersistenceTests`, `DomainEventTests`, `EventHandlerTests`, `DependencyRuleTests` |
 
 ---
 
@@ -210,3 +244,4 @@ dotnet ef migrations add <Name> -p src/QuickBite.Infrastructure -s src/QuickBite
 * A restaurant is matched to its city by **case-insensitive equality** (`pune` finds `Pune`), not by prefix or fuzzy search.
 * Times are stored and returned in UTC.
 * HTTP only (no TLS) in development, since there is no authentication or sensitive traffic in scope.
+* **Deliberate simplifications of the Class 9 model.** Ids stay plain `int` (strongly-typed ids such as `OrderId` would be a bigger change for little gain here and would touch the API contract). The clock is the BCL `TimeProvider` rather than a hand-written `IClock` (same idea, and tests can freeze it). Domain events are dispatched **in process, right after the commit**; there is no outbox, so if the process dies in that instant the event is lost - fine for logging, and the first thing to change if an event ever has to trigger something that must not be missed (an email, a payment).
