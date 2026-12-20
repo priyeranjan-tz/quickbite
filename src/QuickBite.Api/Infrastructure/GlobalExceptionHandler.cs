@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Diagnostics;
+﻿using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using QuickBite.Domain.Exceptions;
 
@@ -52,8 +52,10 @@ public sealed class GlobalExceptionHandler(
     private static ProblemDetails Create(int status, string title, DomainException exception)
     {
         var problem = new ProblemDetails { Status = status, Title = title, Detail = exception.Message };
+        problem.Extensions["code"] = exception.Code;
         foreach (var (key, value) in exception.Extensions)
             problem.Extensions[key] = value;
         return problem;
     }
 }
+

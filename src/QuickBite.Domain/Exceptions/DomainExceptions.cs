@@ -6,7 +6,10 @@ namespace QuickBite.Domain.Exceptions;
 /// </summary>
 public abstract class DomainException : Exception
 {
-    protected DomainException(string message) : base(message) { }
+    protected DomainException(string message, string code) : base(message) => Code = code;
+
+    /// <summary>Stable, machine-readable identifier clients can switch on (the message is for humans).</summary>
+    public string Code { get; }
 
     /// <summary>Extra machine-readable details to put on the problem response (may be empty).</summary>
     public virtual IReadOnlyDictionary<string, object?> Extensions { get; } = new Dictionary<string, object?>();
@@ -14,10 +17,51 @@ public abstract class DomainException : Exception
 
 /// <summary>The restaurant, customer, order (or dish) asked for does not exist. HTTP 404.</summary>
 public sealed class NotFoundException(string entity, object key)
-    : DomainException($"{entity} with id '{key}' was not found.");
+    : DomainException($"{entity} with id '{key}' was not found.", "not_found");
 
 /// <summary>The request conflicts with the current state: duplicate email, illegal status change. HTTP 409.</summary>
-public sealed class ConflictException(string message) : DomainException(message);
+public sealed class ConflictException(string message, string code = "conflict") : DomainException(message, code);
 
 /// <summary>The request is well formed but a business rule blocks it. HTTP 422.</summary>
-public class BusinessRuleException(string message) : DomainException(message);
+public class BusinessRuleException(string message, string code = "business_rule_violated") : DomainException(message, code);
+
+/// <summary>US-10 AC5: the restaurant is closed, so it cannot take new orders.</summary>
+public sealed class RestaurantClosedException(int restaurantId, string restaurantName)
+    : BusinessRuleException($"Restaurant '{restaurantName}' is closed and cannot take new orders right now.", "restaurant_closed")
+{
+    public override IReadOnlyDictionary<string, object?> Extensions { get; } =
+        new Dictionary<string, object?> { ["restaurantId"] = restaurantId };
+}
+
+public static class ProblemDishReasons
+{
+    public const string NotFound = "NotFound";
+    public const string BelongsToAnotherRestaurant = "BelongsToAnotherRestaurant";
+    public const string Unavailable = "Unavailable";
+}
+
+/// <param name="DishId">The id the customer sent.</param>
+/// <param name="Name">The dish name when the dish exists, otherwise null.</param>
+/// <param name="Reason">One of <see cref="ProblemDishReasons"/>.</param>
+public sealed record ProblemDish(int DishId, string? Name, string Reason);
+
+/// <summary>US-10 AC6: one or more dishes belong to another restaurant or are unavailable. The response names them.</summary>
+public sealed class DishesNotOrderableException : BusinessRuleException
+{
+    public DishesNotOrderableException(IReadOnlyList<ProblemDish> problemDishes)
+        : base("Some dishes cannot be ordered: " + string.Join("; ", problemDishes.Select(Describe)) + ".", "dishes_not_orderable")
+    {
+        ProblemDishes = problemDishes;
+        Extensions = new Dictionary<string, object?> { ["problemDishes"] = problemDishes };
+    }
+
+    public IReadOnlyList<ProblemDish> ProblemDishes { get; }
+    public override IReadOnlyDictionary<string, object?> Extensions { get; }
+
+    private static string Describe(ProblemDish d) => d.Reason switch
+    {
+        ProblemDishReasons.Unavailable => $"'{d.Name}' (id {d.DishId}) is currently unavailable",
+        ProblemDishReasons.BelongsToAnotherRestaurant => $"'{d.Name}' (id {d.DishId}) belongs to a different restaurant",
+        _ => $"dish {d.DishId} does not exist"
+    };
+}

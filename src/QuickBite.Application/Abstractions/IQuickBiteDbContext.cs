@@ -11,6 +11,9 @@ public interface IQuickBiteDbContext
 {
     DbSet<Restaurant> Restaurants { get; }
     DbSet<Dish> Dishes { get; }
+    DbSet<Customer> Customers { get; }
+    DbSet<Order> Orders { get; }
 
+    /// <summary>Unique-index and concurrent-update failures surface as <c>ConflictException</c>.</summary>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

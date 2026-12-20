@@ -69,8 +69,13 @@ public static class SampleDataSeeder
 
         db.Restaurants.AddRange(spiceRoute, dosaCorner, bombayBites, delhiDarbar, midnightPizzeria);
 
+        db.Customers.AddRange(
+            Customer.SignUp("Asha Verma", "asha.verma@example.com", "9876543210", now.AddDays(-80)),
+            Customer.SignUp("Rohan Mehta", "rohan.mehta@example.com", "9123456780", now.AddDays(-40)),
+            Customer.SignUp("Priya Nair", "priya.nair@example.com", "9988776655", now.AddDays(-5)));
+
         await db.SaveChangesAsync(ct);
-        logger.LogInformation("Sample data inserted: {Restaurants} restaurants", 5);
+        logger.LogInformation("Sample data inserted: {Restaurants} restaurants, {Customers} customers", 5, 3);
     }
 
     private static void AddDishes(Restaurant restaurant,
