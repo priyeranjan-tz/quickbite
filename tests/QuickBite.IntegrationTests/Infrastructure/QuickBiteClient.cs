@@ -91,7 +91,7 @@ public sealed class QuickBiteClient(HttpClient http)
     }
 
     public Task<HttpResponseMessage> AdvanceAsync(int orderId, OrderStatus status) => PatchAsync($"/api/orders/{orderId}/status", new { status });
-    public Task<HttpResponseMessage> CancelAsync(int orderId) => PostAsync($"/api/orders/{orderId}/cancel");
+    public Task<HttpResponseMessage> CancelAsync(int orderId, string reason = "Changed my mind") => PostAsync($"/api/orders/{orderId}/cancel", new { reason });
 
     // ---- problem+json helpers
     public static async Task<JsonElement> ProblemAsync(HttpResponseMessage response, HttpStatusCode expected)

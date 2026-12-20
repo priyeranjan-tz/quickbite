@@ -103,6 +103,18 @@ public class ValidationTests
     [Fact] public void Missing_dish_id_is_invalid() => Assert.False(IsValid(new OrderItemRequest { Quantity = 1 }));
     [Fact] public void Missing_customer_is_invalid() => Assert.False(IsValid(new PlaceOrderRequest { RestaurantId = 1, Items = [new() { DishId = 1, Quantity = 1 }] }));
 
+    // ---- Cancellation reason (US-16)
+    [Theory]
+    [InlineData("Changed my mind", true)]
+    [InlineData("x", true)]
+    [InlineData("", false)]
+    [InlineData("   ", false)]
+    public void Cancellation_reason_is_required(string reason, bool valid)
+        => Assert.Equal(valid, IsValid(new CancelOrderRequest { Reason = reason }));
+
+    [Fact] public void Cancellation_reason_of_250_is_valid() => Assert.True(IsValid(new CancelOrderRequest { Reason = new string('r', 250) }));
+    [Fact] public void Cancellation_reason_of_251_is_invalid() => Assert.False(IsValid(new CancelOrderRequest { Reason = new string('r', 251) }));
+
     // ---- Paging, sorting, filters
     [Theory]
     [InlineData(1, 1, true), InlineData(1, 100, true), InlineData(0, 10, false), InlineData(1, 0, false), InlineData(1, 101, false), InlineData(-3, 10, false)]

@@ -119,6 +119,13 @@ namespace QuickBite.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("CustomerId")
                         .HasColumnType("integer");
 
@@ -163,6 +170,8 @@ namespace QuickBite.Infrastructure.Persistence.Migrations
                     b.ToTable("orders", null, t =>
                         {
                             t.HasCheckConstraint("ck_orders_amounts_non_negative", "\"Subtotal\" >= 0 AND \"DeliveryFee\" >= 0");
+
+                            t.HasCheckConstraint("ck_orders_cancellation_data", "(\"CancellationReason\" IS NULL AND \"CancelledAt\" IS NULL) OR \"Status\" = 'Cancelled'");
 
                             t.HasCheckConstraint("ck_orders_total", "\"Total\" = \"Subtotal\" + \"DeliveryFee\"");
                         });

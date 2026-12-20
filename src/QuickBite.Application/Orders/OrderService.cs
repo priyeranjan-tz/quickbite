@@ -15,7 +15,7 @@ public interface IOrderService
     Task<OrderResponse> GetAsync(int orderId, CancellationToken ct);
     Task<PagedResult<OrderSummaryResponse>> GetHistoryAsync(int customerId, OrderHistoryQuery query, CancellationToken ct);
     Task<OrderResponse> AdvanceAsync(int orderId, OrderStatus target, CancellationToken ct);
-    Task<OrderResponse> CancelAsync(int orderId, CancellationToken ct);
+    Task<OrderResponse> CancelAsync(int orderId, string reason, CancellationToken ct);
 }
 
 public sealed class OrderService(
@@ -95,12 +95,12 @@ public sealed class OrderService(
         return await GetAsync(orderId, ct);
     }
 
-    public async Task<OrderResponse> CancelAsync(int orderId, CancellationToken ct)
+    public async Task<OrderResponse> CancelAsync(int orderId, string reason, CancellationToken ct)
     {
         var order = await FindTrackedAsync(orderId, ct);
         var previous = order.Status;
 
-        order.Cancel(clock.GetUtcNow());
+        order.Cancel(reason, clock.GetUtcNow());
         await db.SaveChangesAsync(ct);
 
         LogStatusChange(order, previous);

@@ -21,7 +21,7 @@ public class OrderLifecycleTests
         var order = NewOrder();
         if (status == OrderStatus.Cancelled)
         {
-            order.Cancel(TestData.Now);
+            order.Cancel("changed my mind", TestData.Now);
             return order;
         }
 
@@ -100,10 +100,78 @@ public class OrderLifecycleTests
     {
         var order = NewOrder();
 
-        order.Cancel(Later);
+        order.Cancel("changed my mind", Later);
 
         Assert.Equal(OrderStatus.Cancelled, order.Status);
         Assert.Equal(Later, order.StatusChangedAt);
+    }
+
+    // ---------------- US-16
+    [Fact]
+    public void Cancelling_stores_the_trimmed_reason_and_the_time_of_cancellation()
+    {
+        var order = NewOrder();
+        Assert.Null(order.CancellationReason);
+        Assert.Null(order.CancelledAt);
+
+        order.Cancel("  Ordered by mistake  ", Later);
+
+        Assert.Equal("Ordered by mistake", order.CancellationReason);
+        Assert.Equal(Later, order.CancelledAt);
+    }
+
+    [Fact]
+    public void A_reason_of_exactly_250_characters_is_accepted()
+    {
+        var order = NewOrder();
+        order.Cancel(new string('r', Order.CancellationReasonMaxLength), Later);
+        Assert.Equal(250, order.CancellationReason!.Length);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Cancelling_without_a_reason_is_refused_and_changes_nothing(string? reason)
+    {
+        var order = NewOrder();
+
+        Assert.ThrowsAny<ArgumentException>(() => order.Cancel(reason!, Later));
+
+        Assert.Equal(OrderStatus.Placed, order.Status);
+        Assert.Null(order.CancelledAt);
+    }
+
+    [Fact]
+    public void A_reason_over_250_characters_is_refused_and_changes_nothing()
+    {
+        var order = NewOrder();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => order.Cancel(new string('r', 251), Later));
+
+        Assert.Equal(OrderStatus.Placed, order.Status);
+        Assert.Null(order.CancellationReason);
+    }
+
+    [Theory]
+    [InlineData(OrderStatus.Preparing)]
+    [InlineData(OrderStatus.Delivered)]
+    public void A_refused_cancellation_does_not_record_a_reason(OrderStatus status)
+    {
+        var order = OrderIn(status);
+
+        Assert.Throws<ConflictException>(() => order.Cancel("too late", Later));
+
+        Assert.Null(order.CancellationReason);
+        Assert.Null(order.CancelledAt);
+    }
+
+    [Fact]
+    public void Orders_that_are_never_cancelled_carry_no_cancellation_data()
+    {
+        var order = OrderIn(OrderStatus.Delivered);
+        Assert.Null(order.CancellationReason);
+        Assert.Null(order.CancelledAt);
     }
 
     [Theory]
@@ -115,7 +183,7 @@ public class OrderLifecycleTests
     {
         var order = OrderIn(status);
 
-        var ex = Assert.Throws<ConflictException>(() => order.Cancel(Later));
+        var ex = Assert.Throws<ConflictException>(() => order.Cancel("changed my mind", Later));
 
         Assert.Equal("order_not_cancellable", ex.Code);
         Assert.Contains(status.ToString(), ex.Message);

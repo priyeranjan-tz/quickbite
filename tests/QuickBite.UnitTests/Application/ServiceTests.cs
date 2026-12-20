@@ -425,11 +425,11 @@ public class OrderServiceTests
         var second = await f.Service.PlaceAsync(Request(f, ("Chai", 1)), default);
         await f.Service.AdvanceAsync(second.Id, OrderStatus.Preparing, default);
 
-        var cancelled = await f.Service.CancelAsync(first.Id, default);
+        var cancelled = await f.Service.CancelAsync(first.Id, "changed my mind", default);
 
         Assert.Equal(OrderStatus.Cancelled, cancelled.Status);
-        await Assert.ThrowsAsync<ConflictException>(() => f.Service.CancelAsync(second.Id, default));
-        await Assert.ThrowsAsync<NotFoundException>(() => f.Service.CancelAsync(9999, default));
+        await Assert.ThrowsAsync<ConflictException>(() => f.Service.CancelAsync(second.Id, "changed my mind", default));
+        await Assert.ThrowsAsync<NotFoundException>(() => f.Service.CancelAsync(9999, "changed my mind", default));
     }
 
     [Fact]
@@ -441,7 +441,7 @@ public class OrderServiceTests
             f.Clock.Now = TestData.Now.AddHours(i);
             await f.Service.PlaceAsync(Request(f, ("Chai", 1), ("Paneer Tikka", 1)), default);
         }
-        await f.Service.CancelAsync(2, default);
+        await f.Service.CancelAsync(2, "changed my mind", default);
 
         var all = await f.Service.GetHistoryAsync(f.Customer.Id, new OrderHistoryQuery { PageSize = 3 }, default);
         var cancelled = await f.Service.GetHistoryAsync(f.Customer.Id, new OrderHistoryQuery { Status = OrderStatus.Cancelled }, default);

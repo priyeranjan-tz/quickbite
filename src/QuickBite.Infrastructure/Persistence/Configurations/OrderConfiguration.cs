@@ -12,6 +12,9 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         {
             t.HasCheckConstraint("ck_orders_total", "\"Total\" = \"Subtotal\" + \"DeliveryFee\"");
             t.HasCheckConstraint("ck_orders_amounts_non_negative", "\"Subtotal\" >= 0 AND \"DeliveryFee\" >= 0");
+            // A reason/time may only exist on a cancelled order. (The reverse is not required: legacy cancelled orders have none.)
+            t.HasCheckConstraint("ck_orders_cancellation_data",
+                "(\"CancellationReason\" IS NULL AND \"CancelledAt\" IS NULL) OR \"Status\" = 'Cancelled'");
         });
         builder.HasKey(o => o.Id);
 
@@ -21,6 +24,10 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.Total).IsRequired().HasPrecision(12, 2);
         builder.Property(o => o.PlacedAt).IsRequired();
         builder.Property(o => o.StatusChangedAt).IsRequired();
+
+        // US-16: both nullable - orders cancelled before Sprint 2 stay valid with neither (AC4).
+        builder.Property(o => o.CancellationReason).HasMaxLength(Order.CancellationReasonMaxLength);
+        builder.Property(o => o.CancelledAt);
 
         // Optimistic concurrency using PostgreSQL's built-in xmin system column: if two requests change the same
         // order at once, the second SaveChanges fails and becomes a 409 instead of silently overwriting.

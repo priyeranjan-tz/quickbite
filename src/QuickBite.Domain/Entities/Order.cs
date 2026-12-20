@@ -29,7 +29,15 @@ public class Order
     /// <summary>US-13 AC4: time of the last status change (equals <see cref="PlacedAt"/> until the first one).</summary>
     public DateTimeOffset StatusChangedAt { get; private set; }
 
+    /// <summary>US-16 AC2: why the customer cancelled. Null for orders that are not cancelled, and for orders cancelled before Sprint 2 (AC4).</summary>
+    public string? CancellationReason { get; private set; }
+
+    /// <summary>US-16 AC2: when the customer cancelled. Null in the same cases as <see cref="CancellationReason"/>.</summary>
+    public DateTimeOffset? CancelledAt { get; private set; }
+
     public ICollection<OrderItem> Items { get; private set; } = new List<OrderItem>();
+
+    public const int CancellationReasonMaxLength = 250;
 
     private Order() { }
 
@@ -115,9 +123,17 @@ public class Order
         StatusChangedAt = now;
     }
 
-    /// <summary>US-14: the customer can cancel only until the restaurant starts preparing.</summary>
-    public void Cancel(DateTimeOffset now)
+    /// <summary>
+    /// US-14: the customer can cancel only until the restaurant starts preparing.
+    /// US-16: and must say why (up to <see cref="CancellationReasonMaxLength"/> characters).
+    /// </summary>
+    public void Cancel(string reason, DateTimeOffset now)
     {
+        // The API answers 400 before getting here; these guards protect the rule if the domain is used elsewhere.
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        reason = reason.Trim();
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(reason.Length, CancellationReasonMaxLength);
+
         if (Status != OrderStatus.Placed)
             throw new ConflictException(
                 $"Order {Id} cannot be cancelled because it is already {Status}. Orders can only be cancelled while {OrderStatus.Placed}.",
@@ -125,5 +141,7 @@ public class Order
 
         Status = OrderStatus.Cancelled;
         StatusChangedAt = now;
+        CancellationReason = reason;
+        CancelledAt = now;
     }
 }

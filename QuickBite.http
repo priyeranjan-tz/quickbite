@@ -406,14 +406,23 @@ GET {{baseUrl}}/api/customers/999999/orders
 GET {{baseUrl}}/api/customers/3/orders
 
 
-### US-14 Cancel an order - AC1 only while Placed
+### US-14 Cancel an order - AC1 only while Placed (Sprint 2 / US-16: a reason is now required)
 POST {{baseUrl}}/api/orders/{{orderId}}/cancel
+Content-Type: application/json
+
+{ "reason": "Changed my mind" }
 
 ### US-14 AC2 failure: cancelling again - no longer Placed (409) - the response says why
 POST {{baseUrl}}/api/orders/{{orderId}}/cancel
+Content-Type: application/json
+
+{ "reason": "Changed my mind" }
 
 ### US-14 AC3 failure: order does not exist (404)
 POST {{baseUrl}}/api/orders/999999/cancel
+Content-Type: application/json
+
+{ "reason": "Changed my mind" }
 
 
 ### US-13 Move an order forward - Figure 4 journey. Place a fresh order first.
@@ -440,6 +449,9 @@ Content-Type: application/json
 
 ### US-14 AC2 / Figure 4 step 5-6: customer is too late to cancel (409)
 POST {{baseUrl}}/api/orders/{{journeyId}}/cancel
+Content-Type: application/json
+
+{ "reason": "Changed my mind" }
 
 ### US-13 AC2 failure: going backwards (409)
 PATCH {{baseUrl}}/api/orders/{{journeyId}}/status
@@ -524,3 +536,50 @@ Content-Type: application/json
 
 ### US-15 failure: invalid filter value (400)
 GET {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes?vegetarianOnly=maybe
+
+
+### US-16 AC1 Cancelling now requires a reason. First place an order to cancel.
+# @name toCancel
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{ "customerId": {{customerId}}, "restaurantId": {{restaurantId}}, "items": [ { "dishId": {{chaiId}}, "quantity": 2 } ] }
+
+###
+@toCancelId = {{toCancel.response.body.$.id}}
+
+### US-16 AC1 failure: cancelling with no body at all (400)
+POST {{baseUrl}}/api/orders/{{toCancelId}}/cancel
+
+### US-16 AC1 failure: reason missing (400)
+POST {{baseUrl}}/api/orders/{{toCancelId}}/cancel
+Content-Type: application/json
+
+{ }
+
+### US-16 AC1 failure: reason is blank (400)
+POST {{baseUrl}}/api/orders/{{toCancelId}}/cancel
+Content-Type: application/json
+
+{ "reason": "   " }
+
+### US-16 AC1 failure: reason longer than 250 characters (400)
+POST {{baseUrl}}/api/orders/{{toCancelId}}/cancel
+Content-Type: application/json
+
+{ "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" }
+
+### US-16 AC1/AC2 Cancel with a reason: status Cancelled, reason and cancelledAt stored
+POST {{baseUrl}}/api/orders/{{toCancelId}}/cancel
+Content-Type: application/json
+
+{ "reason": "Ordered the wrong dish" }
+
+### US-16 AC3 order details show the reason and the cancellation time
+GET {{baseUrl}}/api/orders/{{toCancelId}}
+
+### US-16 AC3 an order that was not cancelled shows null reason and time
+GET {{baseUrl}}/api/orders/{{journeyId}}
+
+### US-16 AC4 orders cancelled before Sprint 2 stay valid with no reason or time (only on a database upgraded from Sprint 1 - see README)
+GET {{baseUrl}}/api/customers/{{customerId}}/orders?status=Cancelled

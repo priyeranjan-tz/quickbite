@@ -61,6 +61,13 @@ public sealed class UpdateOrderStatusRequest
     public OrderStatus? Status { get; init; }
 }
 
+/// <summary>US-16 AC1: cancelling now requires a reason of up to 250 characters.</summary>
+public sealed class CancelOrderRequest
+{
+    [Required, StringLength(Order.CancellationReasonMaxLength)]
+    public string Reason { get; init; } = "";
+}
+
 public sealed class OrderHistoryQuery : PagedQuery
 {
     [EnumDataType(typeof(OrderStatus))]
@@ -82,7 +89,9 @@ public sealed record OrderResponse(
     List<OrderItemResponse> Items,
     decimal Subtotal,
     decimal DeliveryFee,
-    decimal Total)
+    decimal Total,
+    string? CancellationReason,
+    DateTimeOffset? CancelledAt)
 {
     /// <summary>
     /// Translated into one SQL statement (orders joined to restaurant, customer and lines),
@@ -102,7 +111,9 @@ public sealed record OrderResponse(
             .ToList(),
         o.Subtotal,
         o.DeliveryFee,
-        o.Total);
+        o.Total,
+        o.CancellationReason,
+        o.CancelledAt);
 }
 
 /// <summary>US-12: one row of the order history - no dish list.</summary>
