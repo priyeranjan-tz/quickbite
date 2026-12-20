@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using QuickBite.Infrastructure.Persistence;
 using Testcontainers.PostgreSql;
 
@@ -31,6 +32,40 @@ public sealed class SqlCommandCounter : DbCommandInterceptor
     }
 }
 
+/// <summary>One log call made by the API under test, with the structured values behind the message template.</summary>
+public sealed record CapturedLog(
+    LogLevel Level, string Category, string Message, IReadOnlyDictionary<string, object?> Properties, Exception? Exception)
+{
+    public T? Get<T>(string name) => Properties.TryGetValue(name, out var value) && value is T typed ? typed : default;
+}
+
+/// <summary>Keeps every log entry the API writes so tests can assert on what was (and was not) logged.</summary>
+public sealed class LogCapture : ILoggerProvider
+{
+    private readonly System.Collections.Concurrent.ConcurrentQueue<CapturedLog> _entries = new();
+
+    public IReadOnlyList<CapturedLog> Entries => _entries.ToArray();
+
+    public ILogger CreateLogger(string categoryName) => new CaptureLogger(categoryName, _entries);
+
+    public void Dispose() { }
+
+    private sealed class CaptureLogger(string category, System.Collections.Concurrent.ConcurrentQueue<CapturedLog> sink) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            var properties = new Dictionary<string, object?>();
+            if (state is IEnumerable<KeyValuePair<string, object?>> pairs)
+                foreach (var (key, value) in pairs)
+                    properties[key] = value;
+            sink.Enqueue(new CapturedLog(logLevel, category, formatter(state, exception), properties, exception));
+        }
+    }
+}
+
 /// <summary>
 /// Starts a throw-away PostgreSQL in Docker (Testcontainers) and the real API on top of it, with the real
 /// migrations applied - so integration tests exercise exactly what production runs, not an in-memory fake.
@@ -44,6 +79,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         .Build();
 
     public SqlCommandCounter SqlCounter { get; } = new();
+    public LogCapture Logs { get; } = new();
 
     public string ConnectionString => _postgres.GetConnectionString();
 
@@ -59,6 +95,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         builder.ConfigureServices(services =>
             services.ConfigureDbContext<QuickBiteDbContext>(options => options.AddInterceptors(SqlCounter)));
+        builder.ConfigureLogging(logging => logging.AddProvider(Logs));
     }
 
     /// <summary>A client plus the guarantee that the app really talks to the test container, never to a dev database.</summary>
