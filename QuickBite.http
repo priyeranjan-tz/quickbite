@@ -1,0 +1,481 @@
+### =====================================================================================
+### QuickBite - request collection covering every user story, including failure cases.
+###
+### Works in Visual Studio (.http editor) and VS Code (REST Client extension).
+### Start the API first:  docker compose up -d --wait  &&  dotnet run --project src/QuickBite.Api
+### Run the requests TOP TO BOTTOM the first time: later requests reuse ids created by earlier ones
+### through request variables such as {{newRestaurant.response.body.$.id}}.
+### =====================================================================================
+
+@baseUrl = http://localhost:5080
+
+### Error conventions used everywhere (see README):
+###   400 request itself is invalid | 404 not found | 409 conflict with current state | 422 business rule blocks it
+
+
+### =====================================================================================
+### SPRINT 1 - PART A : RESTAURANTS AND MENUS
+### =====================================================================================
+
+### US-01 Onboard a restaurant - AC1/AC2/AC3: 201, Location header, starts closed, joinedAt recorded
+# @name newRestaurant
+POST {{baseUrl}}/api/restaurants
+Content-Type: application/json
+
+{ "name": "Taste of Pune", "city": "Pune" }
+
+###
+@restaurantId = {{newRestaurant.response.body.$.id}}
+
+### US-01 failure: name missing (400)
+POST {{baseUrl}}/api/restaurants
+Content-Type: application/json
+
+{ "city": "Pune" }
+
+### US-01 failure: city missing (400)
+POST {{baseUrl}}/api/restaurants
+Content-Type: application/json
+
+{ "name": "No City Cafe" }
+
+### US-01 failure: name longer than 100 characters (400)
+POST {{baseUrl}}/api/restaurants
+Content-Type: application/json
+
+{ "name": "This restaurant name is deliberately far too long because the limit is one hundred characters, so this must fail", "city": "Pune" }
+
+
+### US-03 View a restaurant - AC1: name, city, open state, number of available dishes
+GET {{baseUrl}}/api/restaurants/{{restaurantId}}
+
+### US-03 failure: restaurant does not exist (404)
+GET {{baseUrl}}/api/restaurants/999999
+
+
+### US-05 Add a dish - AC1-AC3: 201, price in rupees, category by name, available by default
+# @name newTikka
+POST {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes
+Content-Type: application/json
+
+{ "name": "Paneer Tikka", "description": "Char-grilled cottage cheese", "price": 280.00, "category": "Starter" }
+
+###
+@tikkaId = {{newTikka.response.body.$.id}}
+
+### US-05 add a second dish - the description is optional
+# @name newChai
+POST {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes
+Content-Type: application/json
+
+{ "name": "Masala Chai", "price": 20.00, "category": "Beverage" }
+
+###
+@chaiId = {{newChai.response.body.$.id}}
+
+### US-05 add a third dish
+# @name newLassi
+POST {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes
+Content-Type: application/json
+
+{ "name": "Mango Lassi", "price": 110.00, "category": "Beverage" }
+
+###
+@lassiId = {{newLassi.response.body.$.id}}
+
+### US-05 failure: price 0 (400)
+POST {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes
+Content-Type: application/json
+
+{ "name": "Free Lunch", "price": 0, "category": "MainCourse" }
+
+### US-05 failure: price above 10,000 (400)
+POST {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes
+Content-Type: application/json
+
+{ "name": "Gold Thali", "price": 10000.01, "category": "MainCourse" }
+
+### US-05 failure: more than 2 decimal places (400)
+POST {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes
+Content-Type: application/json
+
+{ "name": "Odd Price", "price": 99.999, "category": "Dessert" }
+
+### US-05 failure: unknown category (400)
+POST {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes
+Content-Type: application/json
+
+{ "name": "Mystery", "price": 50, "category": "Snack" }
+
+### US-05 failure: name missing (400)
+POST {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes
+Content-Type: application/json
+
+{ "price": 50, "category": "Starter" }
+
+### US-05 AC4 failure: restaurant does not exist (404)
+POST {{baseUrl}}/api/restaurants/999999/dishes
+Content-Type: application/json
+
+{ "name": "Ghost Dish", "price": 50, "category": "Starter" }
+
+
+### US-06 Edit a dish - AC1 same rules as adding
+PUT {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes/{{lassiId}}
+Content-Type: application/json
+
+{ "name": "Mango Lassi (large)", "description": "Thick and chilled", "price": 130.00, "category": "Beverage" }
+
+### US-06 failure: invalid new price (400)
+PUT {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes/{{lassiId}}
+Content-Type: application/json
+
+{ "name": "Mango Lassi", "price": -5, "category": "Beverage" }
+
+### US-06 failure: dish does not exist (404)
+PUT {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes/999999
+Content-Type: application/json
+
+{ "name": "Nothing", "price": 10, "category": "Starter" }
+
+
+### US-07 Take a dish off sale (and later back on) - AC1; the dish is never deleted (AC2)
+PATCH {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes/{{lassiId}}/availability
+Content-Type: application/json
+
+{ "isAvailable": false }
+
+### US-07 failure: missing value (400)
+PATCH {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes/{{lassiId}}/availability
+Content-Type: application/json
+
+{ }
+
+### US-07 AC2: there is no DELETE for dishes (405)
+DELETE {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes/{{lassiId}}
+
+
+### US-08 Browse a restaurant's menu - AC1 filters, AC2 sort, AC3 paging with totals
+GET {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes?category=Beverage&maxPrice=150&availableOnly=false&sortBy=price&sortDirection=desc&page=1&pageSize=10
+
+### US-08 only available dishes (the switched-off lassi disappears)
+GET {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes?availableOnly=true&sortBy=name
+
+### US-08 failure: unsupported sort field (400)
+GET {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes?sortBy=rating
+
+### US-08 failure: page size over the limit (400)
+GET {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes?pageSize=500
+
+### US-08 AC4 failure: restaurant does not exist (404)
+GET {{baseUrl}}/api/restaurants/999999/dishes
+
+
+### US-02 Browse restaurants - AC1 filter by city and/or open, AC2 sort, AC3 paging with totals
+GET {{baseUrl}}/api/restaurants?city=Bengaluru&isOpen=true&sortBy=name&sortDirection=asc&page=1&pageSize=10
+
+### US-02 newest members first
+GET {{baseUrl}}/api/restaurants?sortBy=joinedAt&sortDirection=desc
+
+### US-02 failure: unsupported sort field (400)
+GET {{baseUrl}}/api/restaurants?sortBy=rating
+
+### US-02 failure: invalid page (400)
+GET {{baseUrl}}/api/restaurants?page=0
+
+
+### US-04 Open a restaurant - AC1
+PATCH {{baseUrl}}/api/restaurants/{{restaurantId}}/open-status
+Content-Type: application/json
+
+{ "isOpen": true }
+
+### US-04 failure: missing value (400)
+PATCH {{baseUrl}}/api/restaurants/{{restaurantId}}/open-status
+Content-Type: application/json
+
+{ }
+
+### US-04 failure: restaurant does not exist (404)
+PATCH {{baseUrl}}/api/restaurants/999999/open-status
+Content-Type: application/json
+
+{ "isOpen": true }
+
+
+### =====================================================================================
+### SPRINT 1 - PART B : CUSTOMERS AND ORDERS
+### =====================================================================================
+
+### US-09 Sign up as a customer - AC1/AC3: 201, joinedAt recorded
+# @name newCustomer
+POST {{baseUrl}}/api/customers
+Content-Type: application/json
+
+{ "fullName": "Meera Iyer", "email": "meera.{{$guid}}@example.com", "phone": "9812345678" }
+
+###
+@customerId = {{newCustomer.response.body.$.id}}
+@customerEmail = {{newCustomer.response.body.$.email}}
+
+### US-09 AC2 failure: same email again, any mix of upper/lower case (409)
+POST {{baseUrl}}/api/customers
+Content-Type: application/json
+
+{ "fullName": "Impostor", "email": "{{customerEmail}}", "phone": "9000000000" }
+
+### US-09 AC2 failure: same email in upper case (409) - seeded customer asha.verma@example.com
+POST {{baseUrl}}/api/customers
+Content-Type: application/json
+
+{ "fullName": "Impostor", "email": "ASHA.VERMA@EXAMPLE.COM", "phone": "9000000000" }
+
+### US-09 AC1 failure: invalid email (400)
+POST {{baseUrl}}/api/customers
+Content-Type: application/json
+
+{ "fullName": "Bad Email", "email": "not-an-email", "phone": "9812345678" }
+
+### US-09 AC1 failure: phone is not 10 digits (400)
+POST {{baseUrl}}/api/customers
+Content-Type: application/json
+
+{ "fullName": "Short Phone", "email": "short@example.com", "phone": "12345" }
+
+### US-09 AC1 failure: name missing (400)
+POST {{baseUrl}}/api/customers
+Content-Type: application/json
+
+{ "email": "noname@example.com", "phone": "9812345678" }
+
+
+### US-10 Place an order - AC1/AC7/AC9/AC10: Tikka 280 + 2 x Chai 40 = 320, fee 40, total 360, status Placed
+# @name order
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "customerId": {{customerId}},
+  "restaurantId": {{restaurantId}},
+  "items": [
+    { "dishId": {{tikkaId}}, "quantity": 1 },
+    { "dishId": {{chaiId}}, "quantity": 2 }
+  ]
+}
+
+###
+@orderId = {{order.response.body.$.id}}
+
+### US-10 AC8 free delivery from Rs 500: 2 x Tikka = 560, fee 0, total 560
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "customerId": {{customerId}},
+  "restaurantId": {{restaurantId}},
+  "items": [ { "dishId": {{tikkaId}}, "quantity": 2 } ]
+}
+
+### US-10 AC2 failure: no dishes (400)
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{ "customerId": {{customerId}}, "restaurantId": {{restaurantId}}, "items": [] }
+
+### US-10 AC2 failure: quantity 11 (400)
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{ "customerId": {{customerId}}, "restaurantId": {{restaurantId}}, "items": [ { "dishId": {{tikkaId}}, "quantity": 11 } ] }
+
+### US-10 AC2 failure: quantity 0 (400)
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{ "customerId": {{customerId}}, "restaurantId": {{restaurantId}}, "items": [ { "dishId": {{tikkaId}}, "quantity": 0 } ] }
+
+### US-10 AC2 failure: more than 20 different dishes (400)
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "customerId": {{customerId}}, "restaurantId": {{restaurantId}},
+  "items": [
+    { "dishId": 1, "quantity": 1 }, { "dishId": 2, "quantity": 1 }, { "dishId": 3, "quantity": 1 }, { "dishId": 4, "quantity": 1 },
+    { "dishId": 5, "quantity": 1 }, { "dishId": 6, "quantity": 1 }, { "dishId": 7, "quantity": 1 }, { "dishId": 8, "quantity": 1 },
+    { "dishId": 9, "quantity": 1 }, { "dishId": 10, "quantity": 1 }, { "dishId": 11, "quantity": 1 }, { "dishId": 12, "quantity": 1 },
+    { "dishId": 13, "quantity": 1 }, { "dishId": 14, "quantity": 1 }, { "dishId": 15, "quantity": 1 }, { "dishId": 16, "quantity": 1 },
+    { "dishId": 17, "quantity": 1 }, { "dishId": 18, "quantity": 1 }, { "dishId": 19, "quantity": 1 }, { "dishId": 20, "quantity": 1 },
+    { "dishId": 21, "quantity": 1 }
+  ]
+}
+
+### US-10 AC3 failure: the same dish twice (400) - raise the quantity instead
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "customerId": {{customerId}},
+  "restaurantId": {{restaurantId}},
+  "items": [ { "dishId": {{tikkaId}}, "quantity": 1 }, { "dishId": {{tikkaId}}, "quantity": 2 } ]
+}
+
+### US-10 AC4 failure: customer does not exist (404)
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{ "customerId": 999999, "restaurantId": {{restaurantId}}, "items": [ { "dishId": {{tikkaId}}, "quantity": 1 } ] }
+
+### US-10 AC4 failure: restaurant does not exist (404)
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{ "customerId": {{customerId}}, "restaurantId": 999999, "items": [ { "dishId": {{tikkaId}}, "quantity": 1 } ] }
+
+### Setup for US-10 AC5: a brand new restaurant starts closed (US-01 AC2)
+# @name closedRestaurant
+POST {{baseUrl}}/api/restaurants
+Content-Type: application/json
+
+{ "name": "Closed Cafe", "city": "Pune" }
+
+###
+@closedRestaurantId = {{closedRestaurant.response.body.$.id}}
+
+### Setup: a dish at the closed restaurant
+# @name closedDish
+POST {{baseUrl}}/api/restaurants/{{closedRestaurantId}}/dishes
+Content-Type: application/json
+
+{ "name": "Cold Coffee", "price": 90, "category": "Beverage" }
+
+###
+@closedDishId = {{closedDish.response.body.$.id}}
+
+### US-10 AC5 failure: ordering from the closed restaurant (422) - the response says it is closed
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{ "customerId": {{customerId}}, "restaurantId": {{closedRestaurantId}}, "items": [ { "dishId": {{closedDishId}}, "quantity": 1 } ] }
+
+### US-10 AC6 failure: unavailable dish, dish of another restaurant, unknown dish (422) - the response names each one
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "customerId": {{customerId}},
+  "restaurantId": {{restaurantId}},
+  "items": [
+    { "dishId": {{tikkaId}}, "quantity": 1 },
+    { "dishId": {{lassiId}}, "quantity": 1 },
+    { "dishId": {{closedDishId}}, "quantity": 1 },
+    { "dishId": 999999, "quantity": 1 }
+  ]
+}
+
+
+### US-11 View an order - AC1 status, restaurant, customer, time, every line, subtotal/fee/total (one SQL query)
+GET {{baseUrl}}/api/orders/{{orderId}}
+
+### US-11 AC2 failure: order does not exist (404)
+GET {{baseUrl}}/api/orders/999999
+
+### US-06 AC2 proof: raise the tikka price, then view the order again - the order still shows 280.00
+PUT {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes/{{tikkaId}}
+Content-Type: application/json
+
+{ "name": "Paneer Tikka Deluxe", "price": 999.00, "category": "Starter" }
+
+### US-11 view the same order again - unchanged by the menu edit
+GET {{baseUrl}}/api/orders/{{orderId}}
+
+
+### US-12 See my order history - AC1 newest first, AC3 summaries only
+GET {{baseUrl}}/api/customers/{{customerId}}/orders?page=1&pageSize=10
+
+### US-12 AC2 filter by status
+GET {{baseUrl}}/api/customers/{{customerId}}/orders?status=Placed
+
+### US-12 failure: unknown status (400)
+GET {{baseUrl}}/api/customers/{{customerId}}/orders?status=Shipped
+
+### US-12 AC4 failure: customer does not exist (404)
+GET {{baseUrl}}/api/customers/999999/orders
+
+### US-12 AC4: a customer with no orders gets an empty list (seeded customer 3, Priya, has none on a fresh database)
+GET {{baseUrl}}/api/customers/3/orders
+
+
+### US-14 Cancel an order - AC1 only while Placed
+POST {{baseUrl}}/api/orders/{{orderId}}/cancel
+
+### US-14 AC2 failure: cancelling again - no longer Placed (409) - the response says why
+POST {{baseUrl}}/api/orders/{{orderId}}/cancel
+
+### US-14 AC3 failure: order does not exist (404)
+POST {{baseUrl}}/api/orders/999999/cancel
+
+
+### US-13 Move an order forward - Figure 4 journey. Place a fresh order first.
+# @name journey
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{ "customerId": {{customerId}}, "restaurantId": {{restaurantId}}, "items": [ { "dishId": {{chaiId}}, "quantity": 3 } ] }
+
+###
+@journeyId = {{journey.response.body.$.id}}
+
+### US-13 AC2 failure: skipping a step Placed -> OutForDelivery (409)
+PATCH {{baseUrl}}/api/orders/{{journeyId}}/status
+Content-Type: application/json
+
+{ "status": "OutForDelivery" }
+
+### US-13 AC1: Placed -> Preparing (AC4: statusChangedAt moves)
+PATCH {{baseUrl}}/api/orders/{{journeyId}}/status
+Content-Type: application/json
+
+{ "status": "Preparing" }
+
+### US-14 AC2 / Figure 4 step 5-6: customer is too late to cancel (409)
+POST {{baseUrl}}/api/orders/{{journeyId}}/cancel
+
+### US-13 AC2 failure: going backwards (409)
+PATCH {{baseUrl}}/api/orders/{{journeyId}}/status
+Content-Type: application/json
+
+{ "status": "Placed" }
+
+### US-13 Preparing -> OutForDelivery
+PATCH {{baseUrl}}/api/orders/{{journeyId}}/status
+Content-Type: application/json
+
+{ "status": "OutForDelivery" }
+
+### US-13 OutForDelivery -> Delivered
+PATCH {{baseUrl}}/api/orders/{{journeyId}}/status
+Content-Type: application/json
+
+{ "status": "Delivered" }
+
+### US-13 AC3 failure: a delivered order cannot change any more (409)
+PATCH {{baseUrl}}/api/orders/{{journeyId}}/status
+Content-Type: application/json
+
+{ "status": "Preparing" }
+
+### US-13 failure: not a status (400)
+PATCH {{baseUrl}}/api/orders/{{journeyId}}/status
+Content-Type: application/json
+
+{ "status": "Shipped" }
+
+### US-13 failure: order does not exist (404)
+PATCH {{baseUrl}}/api/orders/999999/status
+Content-Type: application/json
+
+{ "status": "Preparing" }
+
+### US-11 Figure 4 step 11-12: final view
+GET {{baseUrl}}/api/orders/{{journeyId}}
