@@ -479,3 +479,48 @@ Content-Type: application/json
 
 ### US-11 Figure 4 step 11-12: final view
 GET {{baseUrl}}/api/orders/{{journeyId}}
+
+
+### =====================================================================================
+### SPRINT 2 - CHANGES AFTER RELEASE
+### =====================================================================================
+
+### US-15 AC1 Mark a dish vegetarian when adding it
+# @name newVegDish
+POST {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes
+Content-Type: application/json
+
+{ "name": "Dal Makhani", "price": 220.00, "category": "MainCourse", "isVegetarian": true }
+
+###
+@vegDishId = {{newVegDish.response.body.$.id}}
+
+### US-15 AC1 ...or when editing it (the chai becomes vegetarian)
+PUT {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes/{{chaiId}}
+Content-Type: application/json
+
+{ "name": "Masala Chai", "price": 20.00, "category": "Beverage", "isVegetarian": true }
+
+### US-15 AC1 an edit that does not mention the flag leaves it unchanged (still vegetarian)
+PUT {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes/{{chaiId}}
+Content-Type: application/json
+
+{ "name": "Masala Chai", "price": 25.00, "category": "Beverage" }
+
+### US-15 AC3 the menu shows the flag for every dish
+GET {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes?sortBy=name
+
+### US-15 AC3 ...and can be filtered to vegetarian dishes only
+GET {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes?vegetarianOnly=true&sortBy=name
+
+### US-15 AC2 dishes that existed before Sprint 2 are not vegetarian: seeded Spice Route (id 1) has both kinds on a fresh database
+GET {{baseUrl}}/api/restaurants/1/dishes?vegetarianOnly=true
+
+### US-15 failure: the flag must be true or false (400)
+POST {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes
+Content-Type: application/json
+
+{ "name": "Confused Dish", "price": 50, "category": "Starter", "isVegetarian": "maybe" }
+
+### US-15 failure: invalid filter value (400)
+GET {{baseUrl}}/api/restaurants/{{restaurantId}}/dishes?vegetarianOnly=maybe

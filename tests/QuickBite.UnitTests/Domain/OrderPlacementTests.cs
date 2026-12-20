@@ -70,6 +70,22 @@ public class OrderPlacementTests
     }
 
     [Fact]
+    public void Dish_vegetarian_flag_defaults_to_false_and_is_kept_when_an_edit_does_not_mention_it()
+    {
+        var plain = Dish.Create(1, "Kebab", null, 100m, DishCategory.Starter);
+        var veg = Dish.Create(1, "Dal", null, 100m, DishCategory.MainCourse, isVegetarian: true);
+
+        veg.Update("Dal Tadka", null, 110m, DishCategory.MainCourse);                   // flag not mentioned
+        plain.Update("Kebab", null, 100m, DishCategory.Starter, isVegetarian: false);   // explicit
+
+        Assert.False(plain.IsVegetarian);
+        Assert.True(veg.IsVegetarian);
+
+        veg.Update("Dal Tadka", null, 110m, DishCategory.MainCourse, isVegetarian: false);
+        Assert.False(veg.IsVegetarian);
+    }
+
+    [Fact]
     public void Closed_restaurant_rejects_the_order()
     {
         var restaurant = TestData.ClosedRestaurant();

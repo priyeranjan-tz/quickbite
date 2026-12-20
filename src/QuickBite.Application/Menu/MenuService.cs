@@ -22,7 +22,8 @@ public sealed class MenuService(IQuickBiteDbContext db, ILogger<MenuService> log
     {
         await EnsureRestaurantExistsAsync(restaurantId, ct);
 
-        var dish = Dish.Create(restaurantId, request.Name, request.Description, request.Price!.Value, request.Category!.Value);
+        var dish = Dish.Create(restaurantId, request.Name, request.Description, request.Price!.Value, request.Category!.Value,
+            request.IsVegetarian ?? false);
         db.Dishes.Add(dish);
         await db.SaveChangesAsync(ct);
 
@@ -33,7 +34,7 @@ public sealed class MenuService(IQuickBiteDbContext db, ILogger<MenuService> log
     public async Task<DishResponse> UpdateDishAsync(int restaurantId, int dishId, DishRequest request, CancellationToken ct)
     {
         var dish = await FindTrackedDishAsync(restaurantId, dishId, ct);
-        dish.Update(request.Name, request.Description, request.Price!.Value, request.Category!.Value);
+        dish.Update(request.Name, request.Description, request.Price!.Value, request.Category!.Value, request.IsVegetarian);
         await db.SaveChangesAsync(ct);
 
         // Orders keep their own copy of name and price (US-06 AC2), so nothing else needs to change.
@@ -81,6 +82,9 @@ public sealed class MenuService(IQuickBiteDbContext db, ILogger<MenuService> log
 
         if (query.AvailableOnly)
             dishes = dishes.Where(d => d.IsAvailable);
+
+        if (query.VegetarianOnly)
+            dishes = dishes.Where(d => d.IsVegetarian);
 
         var ordered = query.SortBy switch
         {

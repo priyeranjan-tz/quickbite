@@ -19,6 +19,9 @@ internal sealed class DishConfiguration : IEntityTypeConfiguration<Dish>
         builder.Property(d => d.Category).IsRequired().HasConversion<string>().HasMaxLength(20);
         builder.Property(d => d.IsAvailable).IsRequired().HasDefaultValue(true);
 
+        // US-15: the DEFAULT false is what upgrades the rows that already exist in production.
+        builder.Property(d => d.IsVegetarian).IsRequired().HasDefaultValue(false);
+
         // Dishes are never deleted (US-07 AC2), so there is no cascade from the restaurant either.
         builder.HasOne(d => d.Restaurant)
             .WithMany(r => r.Dishes)

@@ -11,6 +11,9 @@ namespace QuickBite.Infrastructure.Persistence;
 /// </summary>
 public static class SampleDataSeeder
 {
+    private const bool Veg = true;
+    private const bool NonVeg = false;
+
     public static async Task SeedAsync(QuickBiteDbContext db, ILogger logger, CancellationToken ct = default)
     {
         if (await db.Restaurants.AnyAsync(ct))
@@ -33,39 +36,39 @@ public static class SampleDataSeeder
         delhiDarbar.SetOpen(true);
 
         AddDishes(spiceRoute,
-            ("Paneer Tikka", "Char-grilled cottage cheese with mint chutney", 280.00m, DishCategory.Starter, true),
-            ("Chicken 65", "Crisp fried chicken tossed with curry leaves", 260.00m, DishCategory.Starter, true),
-            ("Butter Chicken", "Tandoori chicken in a creamy tomato gravy", 420.00m, DishCategory.MainCourse, true),
-            ("Dal Makhani", "Slow-cooked black lentils", 320.00m, DishCategory.MainCourse, true),
-            ("Gulab Jamun", null, 120.00m, DishCategory.Dessert, true),
-            ("Masala Chai", null, 80.00m, DishCategory.Beverage, true),
-            ("Mango Lassi", "Sold out for the day", 110.00m, DishCategory.Beverage, false));
+            ("Paneer Tikka", "Char-grilled cottage cheese with mint chutney", 280.00m, DishCategory.Starter, true, Veg),
+            ("Chicken 65", "Crisp fried chicken tossed with curry leaves", 260.00m, DishCategory.Starter, true, NonVeg),
+            ("Butter Chicken", "Tandoori chicken in a creamy tomato gravy", 420.00m, DishCategory.MainCourse, true, NonVeg),
+            ("Dal Makhani", "Slow-cooked black lentils", 320.00m, DishCategory.MainCourse, true, Veg),
+            ("Gulab Jamun", null, 120.00m, DishCategory.Dessert, true, Veg),
+            ("Masala Chai", null, 80.00m, DishCategory.Beverage, true, Veg),
+            ("Mango Lassi", "Sold out for the day", 110.00m, DishCategory.Beverage, false, Veg));
 
         AddDishes(dosaCorner,
-            ("Masala Dosa", "Crisp rice crepe with spiced potato", 150.00m, DishCategory.MainCourse, true),
-            ("Idli Sambar", "Three steamed idlis with sambar", 99.99m, DishCategory.Starter, true),
-            ("Medu Vada", null, 90.00m, DishCategory.Starter, true),
-            ("Filter Coffee", "South Indian filter coffee", 60.00m, DishCategory.Beverage, true),
-            ("Rava Kesari", null, 70.00m, DishCategory.Dessert, true));
+            ("Masala Dosa", "Crisp rice crepe with spiced potato", 150.00m, DishCategory.MainCourse, true, Veg),
+            ("Idli Sambar", "Three steamed idlis with sambar", 99.99m, DishCategory.Starter, true, Veg),
+            ("Medu Vada", null, 90.00m, DishCategory.Starter, true, Veg),
+            ("Filter Coffee", "South Indian filter coffee", 60.00m, DishCategory.Beverage, true, Veg),
+            ("Rava Kesari", null, 70.00m, DishCategory.Dessert, true, Veg));
 
         AddDishes(bombayBites,
-            ("Vada Pav", "Mumbai's favourite street burger", 40.00m, DishCategory.Starter, true),
-            ("Pav Bhaji", "Buttery mashed vegetable curry with pav", 180.00m, DishCategory.MainCourse, true),
-            ("Bombay Sandwich", null, 120.00m, DishCategory.Starter, true),
-            ("Cutting Chai", null, 30.00m, DishCategory.Beverage, true),
-            ("Kulfi Falooda", "Rose kulfi with vermicelli", 160.00m, DishCategory.Dessert, true));
+            ("Vada Pav", "Mumbai's favourite street burger", 40.00m, DishCategory.Starter, true, Veg),
+            ("Pav Bhaji", "Buttery mashed vegetable curry with pav", 180.00m, DishCategory.MainCourse, true, Veg),
+            ("Bombay Sandwich", null, 120.00m, DishCategory.Starter, true, Veg),
+            ("Cutting Chai", null, 30.00m, DishCategory.Beverage, true, Veg),
+            ("Kulfi Falooda", "Rose kulfi with vermicelli", 160.00m, DishCategory.Dessert, true, Veg));
 
         AddDishes(delhiDarbar,
-            ("Seekh Kebab", "Minced lamb skewers", 350.00m, DishCategory.Starter, true),
-            ("Mutton Rogan Josh", "Kashmiri-style slow-cooked mutton", 650.00m, DishCategory.MainCourse, true),
-            ("Chole Bhature", null, 220.00m, DishCategory.MainCourse, true),
-            ("Phirni", null, 140.00m, DishCategory.Dessert, true),
-            ("Sweet Lassi", null, 90.00m, DishCategory.Beverage, true));
+            ("Seekh Kebab", "Minced lamb skewers", 350.00m, DishCategory.Starter, true, NonVeg),
+            ("Mutton Rogan Josh", "Kashmiri-style slow-cooked mutton", 650.00m, DishCategory.MainCourse, true, NonVeg),
+            ("Chole Bhature", null, 220.00m, DishCategory.MainCourse, true, Veg),
+            ("Phirni", null, 140.00m, DishCategory.Dessert, true, Veg),
+            ("Sweet Lassi", null, 90.00m, DishCategory.Beverage, true, Veg));
 
         AddDishes(midnightPizzeria,
-            ("Margherita Pizza", "Tomato, mozzarella and basil", 399.00m, DishCategory.MainCourse, true),
-            ("Garlic Bread", null, 149.00m, DishCategory.Starter, true),
-            ("Tiramisu", null, 249.00m, DishCategory.Dessert, true));
+            ("Margherita Pizza", "Tomato, mozzarella and basil", 399.00m, DishCategory.MainCourse, true, Veg),
+            ("Garlic Bread", null, 149.00m, DishCategory.Starter, true, Veg),
+            ("Tiramisu", "Contains egg", 249.00m, DishCategory.Dessert, true, NonVeg));
 
         db.Restaurants.AddRange(spiceRoute, dosaCorner, bombayBites, delhiDarbar, midnightPizzeria);
 
@@ -79,11 +82,11 @@ public static class SampleDataSeeder
     }
 
     private static void AddDishes(Restaurant restaurant,
-        params (string Name, string? Description, decimal Price, DishCategory Category, bool Available)[] dishes)
+        params (string Name, string? Description, decimal Price, DishCategory Category, bool Available, bool Vegetarian)[] dishes)
     {
-        foreach (var (name, description, price, category, available) in dishes)
+        foreach (var (name, description, price, category, available, vegetarian) in dishes)
         {
-            var dish = Dish.Create(0, name, description, price, category);
+            var dish = Dish.Create(0, name, description, price, category, vegetarian);
             dish.SetAvailability(available);
             restaurant.Dishes.Add(dish);
         }

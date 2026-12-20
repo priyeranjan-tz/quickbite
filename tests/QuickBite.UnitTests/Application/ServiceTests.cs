@@ -204,6 +204,20 @@ public class MenuServiceTests
     }
 
     [Fact]
+    public async Task Menu_can_be_filtered_to_vegetarian_dishes_and_shows_the_flag()
+    {
+        var (service, _, restaurantId) = Create();
+        await service.AddDishAsync(restaurantId, new DishRequest { Name = "Dal", Price = 100m, Category = DishCategory.MainCourse, IsVegetarian = true }, default);
+        await service.AddDishAsync(restaurantId, new DishRequest { Name = "Kebab", Price = 100m, Category = DishCategory.Starter }, default);
+
+        var all = await service.ListAsync(restaurantId, new DishListQuery { SortBy = DishSortField.Name }, default);
+        var vegOnly = await service.ListAsync(restaurantId, new DishListQuery { VegetarianOnly = true }, default);
+
+        Assert.Equal(new[] { ("Dal", true), ("Kebab", false) }, all.Items.Select(d => (d.Name, d.IsVegetarian)));
+        Assert.Equal("Dal", Assert.Single(vegOnly.Items).Name);
+    }
+
+    [Fact]
     public async Task Menu_sorts_by_price_or_name()
     {
         var (service, _, restaurantId) = Create();

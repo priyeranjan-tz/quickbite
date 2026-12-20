@@ -21,6 +21,9 @@ public sealed class DishRequest
 
     [Required, EnumDataType(typeof(DishCategory))]
     public DishCategory? Category { get; init; }
+
+    /// <summary>US-15 AC1. Optional: omitted means "not vegetarian" when adding and "leave as is" when editing.</summary>
+    public bool? IsVegetarian { get; init; }
 }
 
 public sealed class SetAvailabilityRequest
@@ -45,6 +48,9 @@ public sealed class DishListQuery : PagedQuery
 
     public bool AvailableOnly { get; init; }
 
+    /// <summary>US-15 AC3: show only vegetarian dishes.</summary>
+    public bool VegetarianOnly { get; init; }
+
     [EnumDataType(typeof(DishSortField))]
     public DishSortField SortBy { get; init; } = DishSortField.Name;
 
@@ -59,8 +65,9 @@ public sealed record DishResponse(
     string? Description,
     decimal Price,
     DishCategory Category,
-    bool IsAvailable)
+    bool IsAvailable,
+    bool IsVegetarian)
 {
     public static readonly Expression<Func<Dish, DishResponse>> Projection = d => new DishResponse(
-        d.Id, d.RestaurantId, d.Name, d.Description, d.Price, d.Category, d.IsAvailable);
+        d.Id, d.RestaurantId, d.Name, d.Description, d.Price, d.Category, d.IsAvailable, d.IsVegetarian);
 }
