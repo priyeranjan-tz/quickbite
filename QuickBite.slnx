@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/QuickBite.Api/QuickBite.Api.csproj" />
+    <Project Path="src/QuickBite.Application/QuickBite.Application.csproj" />
+    <Project Path="src/QuickBite.Domain/QuickBite.Domain.csproj" />
+    <Project Path="src/QuickBite.Infrastructure/QuickBite.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/QuickBite.IntegrationTests/QuickBite.IntegrationTests.csproj" />
+    <Project Path="tests/QuickBite.UnitTests/QuickBite.UnitTests.csproj" />
+  </Folder>
+</Solution>

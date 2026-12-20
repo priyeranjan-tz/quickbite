@@ -1,0 +1,21 @@
+# PostgreSQL for local development. Host port 5433 (not 5432) so it does not collide with a local Postgres install.
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: quickbite-db
+    environment:
+      POSTGRES_DB: quickbite
+      POSTGRES_USER: quickbite
+      POSTGRES_PASSWORD: quickbite
+    ports:
+      - "5433:5432"
+    volumes:
+      - quickbite-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quickbite -d quickbite"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  quickbite-data:
