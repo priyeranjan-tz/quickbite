@@ -1,4 +1,4 @@
-namespace QuickBite.Domain.Enums;
+namespace QuickBite.Domain.Orders;
 
 /// <summary>Figure 3: Placed -> Preparing -> OutForDelivery -> Delivered, with Cancelled reachable only from Placed.</summary>
 public enum OrderStatus

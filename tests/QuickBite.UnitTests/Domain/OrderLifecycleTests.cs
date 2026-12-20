@@ -1,6 +1,5 @@
-using QuickBite.Domain.Entities;
-using QuickBite.Domain.Enums;
 using QuickBite.Domain.Exceptions;
+using QuickBite.Domain.Orders;
 
 namespace QuickBite.UnitTests.Domain;
 
@@ -11,7 +10,7 @@ public class OrderLifecycleTests
     private static Order NewOrder()
     {
         var restaurant = TestData.OpenRestaurant();
-        return Order.Place(1, restaurant, [new(1, 1)], [TestData.Dish(1, restaurant.Id)], TestData.DefaultFee, TestData.Now)
+        return Order.Place(1, restaurant, [TestData.Line(1, 1)], [TestData.Dish(1, restaurant.Id)], TestData.DefaultFee, TestData.Now)
             .WithId(42);
     }
 

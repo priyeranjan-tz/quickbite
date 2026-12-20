@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using QuickBite.Domain.Entities;
+using QuickBite.Application.Common;
+using QuickBite.Domain.Orders;
+using QuickBite.Domain.SharedKernel;
 
 namespace QuickBite.Application.Orders;
 
@@ -11,11 +13,11 @@ public sealed class DeliveryFeeOptions
 {
     public const string SectionName = "Delivery";
 
-    [Range(0, 10_000)]
+    [Range(0, 10_000), MaxDecimalPlaces(2)]
     public decimal Fee { get; set; } = 40m;
 
-    [Range(0, 1_000_000)]
+    [Range(0, 1_000_000), MaxDecimalPlaces(2)]
     public decimal FreeDeliveryThreshold { get; set; } = 500m;
 
-    public DeliveryFeePolicy ToPolicy() => new(Fee, FreeDeliveryThreshold);
+    public DeliveryFeePolicy ToPolicy() => new(Money.Inr(Fee), Money.Inr(FreeDeliveryThreshold));
 }

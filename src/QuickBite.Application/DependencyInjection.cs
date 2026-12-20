@@ -1,9 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using QuickBite.Application.Customers;
-using QuickBite.Application.Menu;
+using QuickBite.Application.Abstractions;
 using QuickBite.Application.Orders;
-using QuickBite.Application.Restaurants;
 
 namespace QuickBite.Application;
 
@@ -19,10 +17,21 @@ public static class DependencyInjection
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        services.AddScoped<IRestaurantService, RestaurantService>();
-        services.AddScoped<IMenuService, MenuService>();
-        services.AddScoped<ICustomerService, CustomerService>();
-        services.AddScoped<IOrderService, OrderService>();
+        var concreteTypes = typeof(DependencyInjection).Assembly.GetTypes()
+            .Where(t => t is { IsClass: true, IsAbstract: false });
+
+        foreach (var type in concreteTypes)
+        {
+            // Use-case handlers: PlaceOrderHandler, CancelOrderHandler, ... (one per use case, injected as themselves).
+            if (type.Name.EndsWith("Handler", StringComparison.Ordinal))
+                services.AddScoped(type);
+
+            // Domain event handlers, registered under the event they handle so the dispatcher can find them.
+            foreach (var contract in type.GetInterfaces()
+                         .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IDomainEventHandler<>)))
+                services.AddScoped(contract, type);
+        }
+
         return services;
     }
 }

@@ -1,14 +1,15 @@
-namespace QuickBite.Domain.Entities;
+using QuickBite.Domain.Common;
+using QuickBite.Domain.SharedKernel;
 
-public class Customer
+namespace QuickBite.Domain.Customers;
+
+public class Customer : AggregateRoot<int>
 {
     public const int FullNameMaxLength = 100;
-    public const int EmailMaxLength = 254;
     public const int PhoneLength = 10;
 
-    public int Id { get; private set; }
     public string FullName { get; private set; } = null!;
-    public string Email { get; private set; } = null!;
+    public Email Email { get; private set; } = null!;
 
     /// <summary>
     /// Lower-cased copy of the email with a unique index, so "Ana@X.com" and "ana@x.com" are the same customer
@@ -21,13 +22,11 @@ public class Customer
 
     private Customer() { }
 
-    public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
-
-    public static Customer SignUp(string fullName, string email, string phone, DateTimeOffset joinedAt) => new()
+    public static Customer SignUp(string fullName, Email email, string phone, DateTimeOffset joinedAt) => new()
     {
         FullName = fullName.Trim(),
-        Email = email.Trim(),
-        EmailNormalized = NormalizeEmail(email),
+        Email = email,
+        EmailNormalized = email.Normalized,
         Phone = phone.Trim(),
         JoinedAt = joinedAt
     };

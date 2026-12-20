@@ -2,7 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
-using QuickBite.Domain.Enums;
+using QuickBite.Domain.Menu;
+using QuickBite.Domain.Orders;
 using QuickBite.Infrastructure.Persistence;
 using QuickBite.IntegrationTests.Infrastructure;
 
@@ -84,7 +85,7 @@ public class Sprint2UpgradeTests(ApiFactory factory)
 
         var dishes = await db.Dishes.AsNoTracking().Where(d => d.RestaurantId == restaurantId).OrderBy(d => d.Id).ToListAsync();
         Assert.Equal(new[] { "Legacy Thali", "Legacy Salad" }, dishes.Select(d => d.Name));   // no data lost
-        Assert.Equal(new[] { 250.00m, 99.00m }, dishes.Select(d => d.Price));
+        Assert.Equal(new[] { 250.00m, 99.00m }, dishes.Select(d => d.Price.Amount));
         Assert.Equal(new[] { true, false }, dishes.Select(d => d.IsAvailable));
         Assert.All(dishes, d => Assert.False(d.IsVegetarian));                               // AC2
     }
@@ -109,9 +110,9 @@ public class Sprint2UpgradeTests(ApiFactory factory)
         // Financial records are untouched by the upgrade.
         Assert.All(orders, o =>
         {
-            Assert.Equal((250.00m, 40.00m, 290.00m), (o.Subtotal, o.DeliveryFee, o.Total));
+            Assert.Equal((250.00m, 40.00m, 290.00m), (o.Subtotal.Amount, o.DeliveryFee.Amount, o.Total.Amount));
             var line = Assert.Single(o.Items);
-            Assert.Equal(("Legacy Thali", 250.00m, 1, 250.00m), (line.DishName, line.UnitPrice, line.Quantity, line.LineTotal));
+            Assert.Equal(("Legacy Thali", 250.00m, 1, 250.00m), (line.DishName, line.UnitPrice.Amount, line.Quantity.Value, line.LineTotal.Amount));
         });
         Assert.Null(orders.Single(o => o.Id == placedOrderId).CancellationReason);
     }

@@ -1,8 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using System.Linq.Expressions;
 using QuickBite.Application.Common;
-using QuickBite.Domain.Entities;
-using QuickBite.Domain.Enums;
+using QuickBite.Domain.Orders;
+using QuickBite.Domain.SharedKernel;
 
 namespace QuickBite.Application.Orders;
 
@@ -35,7 +34,7 @@ public sealed class OrderItemRequest
     [Required, Range(1, int.MaxValue)]
     public int? DishId { get; init; }
 
-    [Required, Range(1, OrderItem.MaxQuantity)]
+    [Required, Range(Domain.SharedKernel.Quantity.Min, Domain.SharedKernel.Quantity.Max)]
     public int? Quantity { get; init; }
 }
 
@@ -91,30 +90,7 @@ public sealed record OrderResponse(
     decimal DeliveryFee,
     decimal Total,
     string? CancellationReason,
-    DateTimeOffset? CancelledAt)
-{
-    /// <summary>
-    /// Translated into one SQL statement (orders joined to restaurant, customer and lines),
-    /// so loading an order never costs a query per dish.
-    /// </summary>
-    public static readonly Expression<Func<Order, OrderResponse>> Projection = o => new OrderResponse(
-        o.Id,
-        o.Status,
-        o.RestaurantId,
-        o.Restaurant.Name,
-        o.CustomerId,
-        o.Customer.FullName,
-        o.PlacedAt,
-        o.StatusChangedAt,
-        o.Items.OrderBy(i => i.Id)
-            .Select(i => new OrderItemResponse(i.DishId, i.DishName, i.UnitPrice, i.Quantity, i.LineTotal))
-            .ToList(),
-        o.Subtotal,
-        o.DeliveryFee,
-        o.Total,
-        o.CancellationReason,
-        o.CancelledAt);
-}
+    DateTimeOffset? CancelledAt);
 
 /// <summary>US-12: one row of the order history - no dish list.</summary>
 public sealed record OrderSummaryResponse(
@@ -123,8 +99,14 @@ public sealed record OrderSummaryResponse(
     int DishCount,
     decimal Total,
     OrderStatus Status,
-    DateTimeOffset PlacedAt)
+    DateTimeOffset PlacedAt);
+
+/// <summary>Read side of the order use cases. Implemented in Infrastructure.</summary>
+public interface IOrderQueries
 {
-    public static readonly Expression<Func<Order, OrderSummaryResponse>> Projection = o => new OrderSummaryResponse(
-        o.Id, o.Restaurant.Name, o.Items.Count, o.Total, o.Status, o.PlacedAt);
+    /// <summary>One order with all its lines, or null. The implementation reads it in a single SQL statement.</summary>
+    Task<OrderResponse?> GetAsync(int orderId, CancellationToken cancellationToken);
+
+    /// <summary>A customer's orders, newest first (US-12).</summary>
+    Task<PagedResult<OrderSummaryResponse>> GetHistoryAsync(int customerId, OrderHistoryQuery query, CancellationToken cancellationToken);
 }

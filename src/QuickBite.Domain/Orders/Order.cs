@@ -1,28 +1,30 @@
-using QuickBite.Domain.Enums;
+using QuickBite.Domain.Common;
 using QuickBite.Domain.Exceptions;
+using QuickBite.Domain.Menu;
+using QuickBite.Domain.Orders.Events;
+using QuickBite.Domain.Restaurants;
+using QuickBite.Domain.SharedKernel;
 
-namespace QuickBite.Domain.Entities;
-
-/// <summary>A dish and quantity as requested by the customer, before anything has been checked.</summary>
-public readonly record struct RequestedLine(int DishId, int Quantity);
+namespace QuickBite.Domain.Orders;
 
 /// <summary>
-/// An order is a financial record: after <see cref="Place"/> its amounts and the dish names/prices on its lines
-/// never change. All rules about creating an order and moving it through its lifecycle live here, so they can be
-/// unit-tested without a database or a web server.
+/// Aggregate root. An order is a financial record: after <see cref="Place"/> its amounts and the dish names/prices
+/// on its lines never change. All rules about creating an order and moving it through its lifecycle live here, so
+/// they can be unit-tested without a database or a web server. It refers to the customer and the restaurant by id.
 /// </summary>
-public class Order
+public class Order : AggregateRoot<int>
 {
-    public int Id { get; private set; }
+    public const int CancellationReasonMaxLength = 250;
+
+    private readonly List<OrderItem> _items = [];
+
     public int CustomerId { get; private set; }
-    public Customer Customer { get; private set; } = null!;
     public int RestaurantId { get; private set; }
-    public Restaurant Restaurant { get; private set; } = null!;
 
     public OrderStatus Status { get; private set; }
-    public decimal Subtotal { get; private set; }
-    public decimal DeliveryFee { get; private set; }
-    public decimal Total { get; private set; }
+    public Money Subtotal { get; private set; } = null!;
+    public Money DeliveryFee { get; private set; } = null!;
+    public Money Total { get; private set; } = null!;
 
     public DateTimeOffset PlacedAt { get; private set; }
 
@@ -35,9 +37,8 @@ public class Order
     /// <summary>US-16 AC2: when the customer cancelled. Null in the same cases as <see cref="CancellationReason"/>.</summary>
     public DateTimeOffset? CancelledAt { get; private set; }
 
-    public ICollection<OrderItem> Items { get; private set; } = new List<OrderItem>();
-
-    public const int CancellationReasonMaxLength = 250;
+    /// <summary>The lines of the order. Read-only: the only way to get lines is to place the order.</summary>
+    public IReadOnlyCollection<OrderItem> Items => _items.AsReadOnly();
 
     private Order() { }
 
@@ -74,21 +75,23 @@ public class Order
             throw new DishesNotOrderableException(problems);
 
         var items = lines.Select(l => OrderItem.Snapshot(dishesById[l.DishId], l.Quantity)).ToList();
-        var subtotal = items.Sum(i => i.LineTotal);
+        var subtotal = items.Aggregate(Money.Zero, (sum, item) => sum + item.LineTotal);
         var fee = deliveryFee.CalculateFee(subtotal);
 
-        return new Order
+        var order = new Order
         {
             CustomerId = customerId,
             RestaurantId = restaurant.Id,
             Status = OrderStatus.Placed,
-            Items = items,
             Subtotal = subtotal,
             DeliveryFee = fee,
             Total = subtotal + fee,
             PlacedAt = now,
             StatusChangedAt = now
         };
+        order._items.AddRange(items);
+        order.Raise(new OrderPlaced(order, now));
+        return order;
     }
 
     /// <summary>The single status an order in <paramref name="status"/> may move forward to, or null for final statuses.</summary>
@@ -119,8 +122,10 @@ public class Order
             throw new ConflictException(
                 $"Order {Id} is {Status}; it can only move to {next}, not {target}.", "invalid_status_transition");
 
+        var previous = Status;
         Status = target;
         StatusChangedAt = now;
+        Raise(new OrderStatusChanged(this, previous, target, now));
     }
 
     /// <summary>
@@ -139,9 +144,12 @@ public class Order
                 $"Order {Id} cannot be cancelled because it is already {Status}. Orders can only be cancelled while {OrderStatus.Placed}.",
                 "order_not_cancellable");
 
+        var previous = Status;
         Status = OrderStatus.Cancelled;
         StatusChangedAt = now;
         CancellationReason = reason;
         CancelledAt = now;
+        Raise(new OrderStatusChanged(this, previous, OrderStatus.Cancelled, now));
+        Raise(new OrderCancelled(this, reason, now));
     }
 }

@@ -22,12 +22,11 @@ public class ErrorHandlingAndPersistenceTests
         _api = new QuickBiteClient(factory.CreateApiClient());
     }
 
-    private sealed class ExplodingRestaurantService : IRestaurantService
+    /// <summary>A read port that fails the way a broken database connection would.</summary>
+    private sealed class ExplodingRestaurantQueries : IRestaurantQueries
     {
-        public Task<RestaurantResponse> CreateAsync(CreateRestaurantRequest request, CancellationToken ct) => throw Boom();
-        public Task<RestaurantResponse> GetAsync(int id, CancellationToken ct) => throw Boom();
-        public Task<QuickBite.Application.Common.PagedResult<RestaurantResponse>> ListAsync(RestaurantListQuery query, CancellationToken ct) => throw Boom();
-        public Task<RestaurantResponse> SetOpenStatusAsync(int id, bool isOpen, CancellationToken ct) => throw Boom();
+        public Task<RestaurantResponse?> GetAsync(int id, CancellationToken cancellationToken) => throw Boom();
+        public Task<QuickBite.Application.Common.PagedResult<RestaurantResponse>> ListAsync(RestaurantListQuery query, CancellationToken cancellationToken) => throw Boom();
         private static Exception Boom() => new InvalidOperationException("secret-connection-string-password=hunter2");
     }
 
@@ -35,7 +34,7 @@ public class ErrorHandlingAndPersistenceTests
     public async Task An_unexpected_exception_becomes_a_500_problem_without_leaking_details()
     {
         using var broken = _factory.WithWebHostBuilder(b =>
-            b.ConfigureServices(s => s.AddScoped<IRestaurantService, ExplodingRestaurantService>()));
+            b.ConfigureServices(s => s.AddScoped<IRestaurantQueries, ExplodingRestaurantQueries>()));
         var client = new QuickBiteClient(broken.CreateClient());
 
         var response = await client.GetAsync("/api/restaurants/1");

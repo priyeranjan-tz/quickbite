@@ -1,4 +1,4 @@
-namespace QuickBite.Domain.Enums;
+namespace QuickBite.Domain.Menu;
 
 public enum DishCategory
 {

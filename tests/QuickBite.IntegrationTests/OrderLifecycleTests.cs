@@ -1,7 +1,8 @@
 using System.Net;
 using QuickBite.Application.Common;
 using QuickBite.Application.Orders;
-using QuickBite.Domain.Enums;
+using QuickBite.Domain.Menu;
+using QuickBite.Domain.Orders;
 using QuickBite.IntegrationTests.Infrastructure;
 
 namespace QuickBite.IntegrationTests;

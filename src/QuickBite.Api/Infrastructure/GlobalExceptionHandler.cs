@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using QuickBite.Application.Common;
 using QuickBite.Domain.Exceptions;
 
 namespace QuickBite.Api.Infrastructure;

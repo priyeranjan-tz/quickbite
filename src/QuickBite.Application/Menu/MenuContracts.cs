@@ -1,8 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using System.Linq.Expressions;
 using QuickBite.Application.Common;
-using QuickBite.Domain.Entities;
-using QuickBite.Domain.Enums;
+using QuickBite.Domain.Menu;
 
 namespace QuickBite.Application.Menu;
 
@@ -66,8 +64,13 @@ public sealed record DishResponse(
     decimal Price,
     DishCategory Category,
     bool IsAvailable,
-    bool IsVegetarian)
+    bool IsVegetarian);
+
+/// <summary>Read side of the menu use cases. Implemented in Infrastructure.</summary>
+public interface IMenuQueries
 {
-    public static readonly Expression<Func<Dish, DishResponse>> Projection = d => new DishResponse(
-        d.Id, d.RestaurantId, d.Name, d.Description, d.Price, d.Category, d.IsAvailable, d.IsVegetarian);
+    /// <summary>The dish, or null when it does not exist under that restaurant.</summary>
+    Task<DishResponse?> GetDishAsync(int restaurantId, int dishId, CancellationToken cancellationToken);
+
+    Task<PagedResult<DishResponse>> ListAsync(int restaurantId, DishListQuery query, CancellationToken cancellationToken);
 }

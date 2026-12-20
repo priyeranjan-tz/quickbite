@@ -2,7 +2,6 @@
   <ItemGroup>
     <ProjectReference Include="..\QuickBite.Application\QuickBite.Application.csproj" />
     <ProjectReference Include="..\QuickBite.Infrastructure\QuickBite.Infrastructure.csproj" />
-    <ProjectReference Include="..\QuickBite.Domain\QuickBite.Domain.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />

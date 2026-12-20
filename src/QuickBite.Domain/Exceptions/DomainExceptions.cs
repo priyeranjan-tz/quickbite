@@ -15,15 +15,17 @@ public abstract class DomainException : Exception
     public virtual IReadOnlyDictionary<string, object?> Extensions { get; } = new Dictionary<string, object?>();
 }
 
-/// <summary>The restaurant, customer, order (or dish) asked for does not exist. HTTP 404.</summary>
-public sealed class NotFoundException(string entity, object key)
-    : DomainException($"{entity} with id '{key}' was not found.", "not_found");
-
 /// <summary>The request conflicts with the current state: duplicate email, illegal status change. HTTP 409.</summary>
 public sealed class ConflictException(string message, string code = "conflict") : DomainException(message, code);
 
 /// <summary>The request is well formed but a business rule blocks it. HTTP 422.</summary>
 public class BusinessRuleException(string message, string code = "business_rule_violated") : DomainException(message, code);
+
+/// <summary>
+/// A value object or aggregate refused a value it can never hold (negative money, quantity 11, a malformed email).
+/// The API validates requests first and answers 400, so reaching this means a caller skipped that check: HTTP 422.
+/// </summary>
+public sealed class InvalidValueException(string message) : BusinessRuleException(message, "invalid_value");
 
 /// <summary>US-10 AC5: the restaurant is closed, so it cannot take new orders.</summary>
 public sealed class RestaurantClosedException(int restaurantId, string restaurantName)

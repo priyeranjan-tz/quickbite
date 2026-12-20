@@ -4,7 +4,8 @@ using QuickBite.Application.Customers;
 using QuickBite.Application.Menu;
 using QuickBite.Application.Orders;
 using QuickBite.Application.Restaurants;
-using QuickBite.Domain.Enums;
+using QuickBite.Domain.Menu;
+using QuickBite.Domain.Orders;
 
 namespace QuickBite.UnitTests.Application;
 

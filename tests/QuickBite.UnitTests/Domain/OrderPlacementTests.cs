@@ -1,6 +1,8 @@
-using QuickBite.Domain.Entities;
-using QuickBite.Domain.Enums;
 using QuickBite.Domain.Exceptions;
+using QuickBite.Domain.Menu;
+using QuickBite.Domain.Orders;
+using QuickBite.Domain.Restaurants;
+using QuickBite.Domain.SharedKernel;
 
 namespace QuickBite.UnitTests.Domain;
 
@@ -13,7 +15,7 @@ public class OrderPlacementTests
     public void New_order_is_Placed_and_records_when()
     {
         var restaurant = TestData.OpenRestaurant();
-        var order = Place(restaurant, [new(1, 1)], TestData.Dish(1, restaurant.Id));
+        var order = Place(restaurant, [TestData.Line(1, 1)], TestData.Dish(1, restaurant.Id));
 
         Assert.Equal(OrderStatus.Placed, order.Status);
         Assert.Equal(TestData.Now, order.PlacedAt);
@@ -29,27 +31,27 @@ public class OrderPlacementTests
     public void Totals_match_the_assignment_examples(string dishPrice, string fee, string total)
     {
         var restaurant = TestData.OpenRestaurant();
-        var order = Place(restaurant, [new(1, 1)], TestData.Dish(1, restaurant.Id, price: decimal.Parse(dishPrice)));
+        var order = Place(restaurant, [TestData.Line(1, 1)], TestData.Dish(1, restaurant.Id, price: decimal.Parse(dishPrice)));
 
-        Assert.Equal(decimal.Parse(dishPrice), order.Subtotal);
-        Assert.Equal(decimal.Parse(fee), order.DeliveryFee);
-        Assert.Equal(decimal.Parse(total), order.Total);
+        Assert.Equal(decimal.Parse(dishPrice), order.Subtotal.Amount);
+        Assert.Equal(decimal.Parse(fee), order.DeliveryFee.Amount);
+        Assert.Equal(decimal.Parse(total), order.Total.Amount);
     }
 
     [Fact]
     public void Lines_are_price_times_quantity_and_subtotal_is_their_sum()
     {
         var restaurant = TestData.OpenRestaurant();
-        var order = Place(restaurant, [new(1, 3), new(2, 2)],
+        var order = Place(restaurant, [TestData.Line(1, 3), TestData.Line(2, 2)],
             TestData.Dish(1, restaurant.Id, "Dosa", 99.99m),
             TestData.Dish(2, restaurant.Id, "Chai", 20.50m));
 
         var lines = order.Items.ToList();
-        Assert.Equal(299.97m, lines[0].LineTotal);
-        Assert.Equal(41.00m, lines[1].LineTotal);
-        Assert.Equal(340.97m, order.Subtotal);
-        Assert.Equal(40m, order.DeliveryFee);
-        Assert.Equal(380.97m, order.Total);
+        Assert.Equal(299.97m, lines[0].LineTotal.Amount);
+        Assert.Equal(41.00m, lines[1].LineTotal.Amount);
+        Assert.Equal(340.97m, order.Subtotal.Amount);
+        Assert.Equal(40m, order.DeliveryFee.Amount);
+        Assert.Equal(380.97m, order.Total.Amount);
     }
 
     [Fact]
@@ -57,31 +59,31 @@ public class OrderPlacementTests
     {
         var restaurant = TestData.OpenRestaurant();
         var dish = TestData.Dish(1, restaurant.Id, "Paneer Tikka", 280m);
-        var order = Place(restaurant, [new(1, 2)], dish);
+        var order = Place(restaurant, [TestData.Line(1, 2)], dish);
 
         // The restaurant later renames the dish and doubles the price.
-        dish.Update("Paneer Tikka Deluxe", "now with truffle", 560m, DishCategory.Starter);
+        dish.Update("Paneer Tikka Deluxe", "now with truffle", Money.Inr(560m), DishCategory.Starter);
 
         var line = Assert.Single(order.Items);
         Assert.Equal("Paneer Tikka", line.DishName);
-        Assert.Equal(280m, line.UnitPrice);
-        Assert.Equal(560m, line.LineTotal);
-        Assert.Equal(560m, order.Subtotal);
+        Assert.Equal(280m, line.UnitPrice.Amount);
+        Assert.Equal(560m, line.LineTotal.Amount);
+        Assert.Equal(560m, order.Subtotal.Amount);
     }
 
     [Fact]
     public void Dish_vegetarian_flag_defaults_to_false_and_is_kept_when_an_edit_does_not_mention_it()
     {
-        var plain = Dish.Create(1, "Kebab", null, 100m, DishCategory.Starter);
-        var veg = Dish.Create(1, "Dal", null, 100m, DishCategory.MainCourse, isVegetarian: true);
+        var plain = Dish.Create(1, "Kebab", null, Money.Inr(100m), DishCategory.Starter);
+        var veg = Dish.Create(1, "Dal", null, Money.Inr(100m), DishCategory.MainCourse, isVegetarian: true);
 
-        veg.Update("Dal Tadka", null, 110m, DishCategory.MainCourse);                   // flag not mentioned
-        plain.Update("Kebab", null, 100m, DishCategory.Starter, isVegetarian: false);   // explicit
+        veg.Update("Dal Tadka", null, Money.Inr(110m), DishCategory.MainCourse);                   // flag not mentioned
+        plain.Update("Kebab", null, Money.Inr(100m), DishCategory.Starter, isVegetarian: false);   // explicit
 
         Assert.False(plain.IsVegetarian);
         Assert.True(veg.IsVegetarian);
 
-        veg.Update("Dal Tadka", null, 110m, DishCategory.MainCourse, isVegetarian: false);
+        veg.Update("Dal Tadka", null, Money.Inr(110m), DishCategory.MainCourse, isVegetarian: false);
         Assert.False(veg.IsVegetarian);
     }
 
@@ -90,7 +92,7 @@ public class OrderPlacementTests
     {
         var restaurant = TestData.ClosedRestaurant();
         var ex = Assert.Throws<RestaurantClosedException>(
-            () => Place(restaurant, [new(1, 1)], TestData.Dish(1, restaurant.Id)));
+            () => Place(restaurant, [TestData.Line(1, 1)], TestData.Dish(1, restaurant.Id)));
 
         Assert.Contains("closed", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -100,7 +102,7 @@ public class OrderPlacementTests
     {
         var restaurant = TestData.ClosedRestaurant();
         Assert.Throws<RestaurantClosedException>(
-            () => Place(restaurant, [new(99, 1)] /* dish does not even exist */));
+            () => Place(restaurant, [TestData.Line(99, 1)] /* dish does not even exist */));
     }
 
     [Fact]
@@ -112,7 +114,7 @@ public class OrderPlacementTests
         var elsewhere = TestData.Dish(3, restaurantId: 2, "Other Place Dish");
 
         var ex = Assert.Throws<DishesNotOrderableException>(() =>
-            Place(restaurant, [new(1, 1), new(2, 1), new(3, 1), new(4, 1)], ok, soldOut, elsewhere));
+            Place(restaurant, [TestData.Line(1, 1), TestData.Line(2, 1), TestData.Line(3, 1), TestData.Line(4, 1)], ok, soldOut, elsewhere));
 
         Assert.Collection(ex.ProblemDishes,
             p => Assert.Equal(new ProblemDish(2, "Sold Out", ProblemDishReasons.Unavailable), p),
@@ -128,7 +130,7 @@ public class OrderPlacementTests
         var restaurant = TestData.OpenRestaurant(id: 1);
         var dish = TestData.Dish(5, restaurantId: 2, available: false);
 
-        var ex = Assert.Throws<DishesNotOrderableException>(() => Place(restaurant, [new(5, 1)], dish));
+        var ex = Assert.Throws<DishesNotOrderableException>(() => Place(restaurant, [TestData.Line(5, 1)], dish));
 
         Assert.Equal(ProblemDishReasons.BelongsToAnotherRestaurant, Assert.Single(ex.ProblemDishes).Reason);
     }

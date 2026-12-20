@@ -6,26 +6,30 @@ namespace QuickBite.Api.Controllers;
 
 [ApiController]
 [Route("api/orders")]
-public class OrdersController(IOrderService orders) : ControllerBase
+public class OrdersController(
+    PlaceOrderHandler placeOrder,
+    GetOrderHandler getOrder,
+    AdvanceOrderStatusHandler advanceStatus,
+    CancelOrderHandler cancelOrder) : ControllerBase
 {
     /// <summary>US-10 - Place an order.</summary>
     [HttpPost]
     [ProducesResponseType<OrderResponse>(StatusCodes.Status201Created)]
     public async Task<ActionResult<OrderResponse>> Place(PlaceOrderRequest request, CancellationToken ct)
     {
-        var order = await orders.PlaceAsync(request, ct);
+        var order = await placeOrder.HandleAsync(request, ct);
         return CreatedAtAction(nameof(Get), new { id = order.Id }, order);
     }
 
     /// <summary>US-11 - Full details of one order.</summary>
     [HttpGet("{id:int}")]
     public async Task<ActionResult<OrderResponse>> Get(int id, CancellationToken ct)
-        => Ok(await orders.GetAsync(id, ct));
+        => Ok(await getOrder.HandleAsync(id, ct));
 
     /// <summary>US-13 - Restaurant manager moves the order one step forward.</summary>
     [HttpPatch("{id:int}/status")]
     public async Task<ActionResult<OrderResponse>> UpdateStatus(int id, UpdateOrderStatusRequest request, CancellationToken ct)
-        => Ok(await orders.AdvanceAsync(id, request.Status!.Value, ct));
+        => Ok(await advanceStatus.HandleAsync(id, request.Status!.Value, ct));
 
     /// <summary>US-14 / US-16 - Customer cancels an order that is still Placed, giving a reason.</summary>
     [HttpPost("{id:int}/cancel")]
@@ -39,6 +43,6 @@ public class OrdersController(IOrderService orders) : ControllerBase
             return ValidationProblem(ModelState);
         }
 
-        return Ok(await orders.CancelAsync(id, request.Reason, ct));
+        return Ok(await cancelOrder.HandleAsync(id, request.Reason, ct));
     }
 }

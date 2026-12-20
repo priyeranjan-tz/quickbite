@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using System.Linq.Expressions;
 using QuickBite.Application.Common;
-using QuickBite.Domain.Entities;
+using QuickBite.Domain.Restaurants;
 
 namespace QuickBite.Application.Restaurants;
 
@@ -46,9 +45,11 @@ public sealed record RestaurantResponse(
     string City,
     bool IsOpen,
     DateTimeOffset JoinedAt,
-    int AvailableDishCount)
+    int AvailableDishCount);
+
+/// <summary>Read side of the restaurant use cases: returns ready-made DTOs, never entities. Implemented in Infrastructure.</summary>
+public interface IRestaurantQueries
 {
-    /// <summary>Translated to SQL, so the dish count is a subquery rather than loading every dish.</summary>
-    public static readonly Expression<Func<Restaurant, RestaurantResponse>> Projection = r => new RestaurantResponse(
-        r.Id, r.Name, r.City, r.IsOpen, r.JoinedAt, r.Dishes.Count(d => d.IsAvailable));
+    Task<RestaurantResponse?> GetAsync(int id, CancellationToken cancellationToken);
+    Task<PagedResult<RestaurantResponse>> ListAsync(RestaurantListQuery query, CancellationToken cancellationToken);
 }

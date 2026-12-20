@@ -1,5 +1,6 @@
 using QuickBite.Application.Common;
-using QuickBite.Domain.Entities;
+using QuickBite.Domain.Restaurants;
+using QuickBite.Infrastructure.Persistence;
 
 namespace QuickBite.UnitTests.Application;
 

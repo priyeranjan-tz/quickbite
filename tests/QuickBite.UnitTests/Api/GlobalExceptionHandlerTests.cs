@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using QuickBite.Api.Infrastructure;
+using QuickBite.Application.Common;
 using QuickBite.Domain.Exceptions;
 
 namespace QuickBite.UnitTests.Api;

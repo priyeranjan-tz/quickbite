@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using QuickBite.Domain.Entities;
+using QuickBite.Domain.Customers;
+using QuickBite.Domain.Menu;
+using QuickBite.Domain.Orders;
+using QuickBite.Domain.Restaurants;
 
 namespace QuickBite.Infrastructure.Persistence.Configurations;
 
@@ -17,11 +20,15 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
                 "(\"CancellationReason\" IS NULL AND \"CancelledAt\" IS NULL) OR \"Status\" = 'Cancelled'");
         });
         builder.HasKey(o => o.Id);
+        builder.Ignore(o => o.DomainEvents);
 
         builder.Property(o => o.Status).IsRequired().HasConversion<string>().HasMaxLength(20);
-        builder.Property(o => o.Subtotal).IsRequired().HasPrecision(12, 2);
-        builder.Property(o => o.DeliveryFee).IsRequired().HasPrecision(12, 2);
-        builder.Property(o => o.Total).IsRequired().HasPrecision(12, 2);
+
+        // Money value objects, each stored in the same decimal(12,2) column as before.
+        builder.MapMoney(o => o.Subtotal, "Subtotal");
+        builder.MapMoney(o => o.DeliveryFee, "DeliveryFee");
+        builder.MapMoney(o => o.Total, "Total");
+
         builder.Property(o => o.PlacedAt).IsRequired();
         builder.Property(o => o.StatusChangedAt).IsRequired();
 
@@ -34,21 +41,23 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property<uint>("xmin").HasColumnType("xid").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
 
         // Order history is permanent (business constraint): deleting a customer or restaurant is blocked
-        // by the database while they still have orders; nothing cascades.
-        builder.HasOne(o => o.Customer)
+        // by the database while they still have orders; nothing cascades. The order knows them by id only.
+        builder.HasOne<Customer>()
             .WithMany()
             .HasForeignKey(o => o.CustomerId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne(o => o.Restaurant)
+        builder.HasOne<Restaurant>()
             .WithMany()
             .HasForeignKey(o => o.RestaurantId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // The lines are inside the aggregate: private list, read-only property, always loaded with the order.
         builder.HasMany(o => o.Items)
             .WithOne()
             .HasForeignKey(i => i.OrderId)
             .OnDelete(DeleteBehavior.Cascade); // lines only ever disappear together with their order
+        builder.Navigation(o => o.Items).HasField("_items").UsePropertyAccessMode(PropertyAccessMode.Field);
 
         // Serves "my orders, newest first" (US-12) and the optional status filter.
         builder.HasIndex(o => new { o.CustomerId, o.PlacedAt });
@@ -68,8 +77,9 @@ internal sealed class OrderItemConfiguration : IEntityTypeConfiguration<OrderIte
         builder.HasKey(i => i.Id);
 
         builder.Property(i => i.DishName).IsRequired().HasMaxLength(Dish.NameMaxLength);
-        builder.Property(i => i.UnitPrice).IsRequired().HasPrecision(12, 2);
-        builder.Property(i => i.LineTotal).IsRequired().HasPrecision(12, 2);
+        builder.MapMoney(i => i.UnitPrice, "UnitPrice");
+        builder.MapQuantity(i => i.Quantity, "Quantity");
+        builder.MapMoney(i => i.LineTotal, "LineTotal");
 
         // Dishes are never deleted, so the reference is always valid; Restrict makes that explicit.
         builder.HasOne<Dish>()
