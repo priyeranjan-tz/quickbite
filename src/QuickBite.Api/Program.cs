@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 using QuickBite.Api.Infrastructure;
 using QuickBite.Application;

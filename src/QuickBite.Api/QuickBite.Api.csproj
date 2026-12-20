@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
     <ProjectReference Include="..\QuickBite.Application\QuickBite.Application.csproj" />
     <ProjectReference Include="..\QuickBite.Infrastructure\QuickBite.Infrastructure.csproj" />
