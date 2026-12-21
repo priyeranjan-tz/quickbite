@@ -65,6 +65,17 @@ describe('OrderHistoryComponent', () => {
     expect(el.querySelector('a[href="/restaurants"]')).not.toBeNull();
   });
 
+  it('says which orders are missing when a filter matches none, and offers all orders', async () => {
+    const fixture = create({ status: 'Cancelled' });
+    httpMock().expectOne(historyUrl).flush(page([]));
+    await fixture.whenStable();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('You have no cancelled orders.');
+    expect(el.textContent).not.toContain('No orders yet.');
+    expect(el.querySelector('section.empty button')?.textContent).toContain('Show all orders');
+  });
+
   it('asks for nothing when nobody is signed in (the guard is the front door; this is the safety net)', async () => {
     TestBed.inject(SessionStore).signOut();
     const fixture = create();

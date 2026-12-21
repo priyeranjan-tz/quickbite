@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, LowerCasePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -13,7 +13,7 @@ import { OrderService } from './order.service';
 
 @Component({
   selector: 'app-order-history',
-  imports: [CurrencyPipe, DatePipe, RouterLink, ErrorBannerComponent, PagerComponent, StatusBadgeComponent],
+  imports: [CurrencyPipe, DatePipe, LowerCasePipe, RouterLink, ErrorBannerComponent, PagerComponent, StatusBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1>My orders</h1>
@@ -38,8 +38,13 @@ import { OrderService } from './order.service';
       @let result = history.value();
       @if (result.items.length === 0) {
         <section class="card empty">
-          <p>No orders yet.</p>
-          <a class="btn btn-primary" routerLink="/restaurants">Order something</a>
+          @if (activeStatus(); as active) {
+            <p>You have no {{ labels[active] | lowercase }} orders.</p>
+            <button type="button" class="btn" (click)="setStatus('')">Show all orders</button>
+          } @else {
+            <p>No orders yet.</p>
+            <a class="btn btn-primary" routerLink="/restaurants">Order something</a>
+          }
         </section>
       } @else {
         <table class="table">
@@ -82,6 +87,10 @@ export class OrderHistoryComponent {
   protected readonly statuses = ORDER_STATUSES;
   protected readonly labels = STATUS_LABELS;
 
+  /** The status filter from the URL, or undefined when absent or not a real status. */
+  protected readonly activeStatus = computed(() =>
+    ORDER_STATUSES.find((s): s is OrderStatus => s === this.status()));
+
   protected readonly history = rxResource({
     params: () => {
       const customer = this.session.customer();
@@ -89,7 +98,7 @@ export class OrderHistoryComponent {
       return {
         customerId: customer.id,
         query: {
-          status: ORDER_STATUSES.find((s): s is OrderStatus => s === this.status()),
+          status: this.activeStatus(),
           page: toPage(this.page()),
           pageSize: 10,
         },
