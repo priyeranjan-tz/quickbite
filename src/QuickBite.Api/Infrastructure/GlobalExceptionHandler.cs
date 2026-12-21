@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using QuickBite.Application.Common;
@@ -12,6 +13,8 @@ namespace QuickBite.Api.Infrastructure;
 /// </summary>
 public sealed class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
+    ICorsService corsService,
+    ICorsPolicyProvider corsPolicyProvider,
     ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
@@ -42,6 +45,13 @@ public sealed class GlobalExceptionHandler(
         }
 
         httpContext.Response.StatusCode = problem.Status!.Value;
+
+        // The exception-handler middleware clears the response headers (including the ones UseCors added),
+        // and a browser cannot read an error response that has no CORS headers - so put them back.
+        var corsPolicy = await corsPolicyProvider.GetPolicyAsync(httpContext, policyName: null);
+        if (corsPolicy is not null)
+            corsService.ApplyResult(corsService.EvaluatePolicy(httpContext, corsPolicy), httpContext.Response);
+
         return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,

@@ -92,6 +92,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:QuickBite", ConnectionString);
         builder.UseSetting("Database:MigrateOnStartup", "true");
         builder.UseSetting("Database:SeedSampleData", "false");
+        builder.UseSetting("Cors:AllowedOrigins:0", "http://localhost:4200");
 
         builder.ConfigureServices(services =>
             services.ConfigureDbContext<QuickBiteDbContext>(options => options.AddInterceptors(SqlCounter)));

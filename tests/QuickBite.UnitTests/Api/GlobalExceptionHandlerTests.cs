@@ -22,14 +22,18 @@ public class GlobalExceptionHandlerTests
 
     private static async Task<(int Status, JsonElement Body, RecordingLogger Logger)> Handle(Exception exception)
     {
-        var services = new ServiceCollection().AddProblemDetails().AddLogging().BuildServiceProvider();
+        var services = new ServiceCollection().AddProblemDetails().AddLogging().AddCors().BuildServiceProvider();
         var context = new DefaultHttpContext { RequestServices = services };
         context.Request.Method = "POST";
         context.Request.Path = "/api/orders";
         context.Response.Body = new MemoryStream();
 
         var logger = new RecordingLogger();
-        var handler = new GlobalExceptionHandler(services.GetRequiredService<IProblemDetailsService>(), logger);
+        var handler = new GlobalExceptionHandler(
+            services.GetRequiredService<IProblemDetailsService>(),
+            services.GetRequiredService<Microsoft.AspNetCore.Cors.Infrastructure.ICorsService>(),
+            services.GetRequiredService<Microsoft.AspNetCore.Cors.Infrastructure.ICorsPolicyProvider>(),
+            logger);
 
         var handled = await handler.TryHandleAsync(context, exception, CancellationToken.None);
         Assert.True(handled);
