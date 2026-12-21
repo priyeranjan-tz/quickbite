@@ -8,7 +8,7 @@ The Storefront is the browser front end for the QuickBite API. A customer can si
 
 | Version | Date       | Status  | Summary                                                                                        | Plan                                                                                                   |
 | ------- | ---------- | ------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| v1      | 2026-12-21 | planned | Initial spec — customer ordering flow, restaurant manager screens, CORS on the API for the app | [2026-12-21T0827--01-storefront-v1](../../plans/001-storefront/2026-12-21T0827--01-storefront-v1.md)    |
+| v1      | 2026-12-21 | shipped | Initial spec — customer ordering flow, restaurant manager screens, CORS on the API for the app | [2026-12-21T0827--01-storefront-v1](../../plans/001-storefront/2026-12-21T0827--01-storefront-v1.md)    |
 
 ## Business Scope
 
