@@ -138,7 +138,7 @@ Two judgement calls inside that convention:
 
 ### The parts and why they are split this way
 
-QuickBite follows **Clean Architecture** with the **DDD** building blocks (Class 9). One rule decides everything:
+QuickBite follows **Clean Architecture** with the **DDD** building blocks. One rule decides everything:
 source-code dependencies point inward only.
 
 ```
@@ -265,4 +265,4 @@ dotnet ef migrations add <Name> -p src/QuickBite.Infrastructure -s src/QuickBite
 * A restaurant is matched to its city by **case-insensitive equality** (`pune` finds `Pune`), not by prefix or fuzzy search.
 * Times are stored and returned in UTC.
 * HTTP only (no TLS) in development, since there is no authentication or sensitive traffic in scope.
-* **Deliberate simplifications of the Class 9 model.** Ids stay plain `int` (strongly-typed ids such as `OrderId` would be a bigger change for little gain here and would touch the API contract). The clock is the BCL `TimeProvider` rather than a hand-written `IClock` (same idea, and tests can freeze it). Domain events are dispatched **in process, right after the commit**; there is no outbox, so if the process dies in that instant the event is lost - fine for logging, and the first thing to change if an event ever has to trigger something that must not be missed (an email, a payment).
+* **Deliberate simplifications of the DDD model.** Ids stay plain `int` (strongly-typed ids such as `OrderId` would be a bigger change for little gain here and would touch the API contract). The clock is the BCL `TimeProvider` rather than a hand-written `IClock` (same idea, and tests can freeze it). Domain events are dispatched **in process, right after the commit**; there is no outbox, so if the process dies in that instant the event is lost - fine for logging, and the first thing to change if an event ever has to trigger something that must not be missed (an email, a payment).

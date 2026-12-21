@@ -9,7 +9,7 @@ using QuickBite.Infrastructure.Persistence;
 namespace QuickBite.UnitTests.Architecture;
 
 /// <summary>
-/// Class 9, "the dependency rule": source code dependencies point inward only.
+/// The dependency rule: source code dependencies point inward only.
 /// <code>Api -> Infrastructure -> Application -> Domain</code>, and Domain knows nothing about anything.
 /// These tests fail the build the day someone adds a forbidden reference, instead of a reviewer having to notice.
 /// </summary>
@@ -107,7 +107,7 @@ public class DependencyRuleTests
         => t.IsGenericType && t.GetGenericTypeDefinition().Name.StartsWith("IDomainEventHandler", StringComparison.Ordinal);
 }
 
-/// <summary>Class 9, "what goes where": the shape of the domain model itself.</summary>
+/// <summary>What goes where: the shape of the domain model itself.</summary>
 public class DomainModelRuleTests
 {
     private static readonly Assembly Domain = typeof(Order).Assembly;
