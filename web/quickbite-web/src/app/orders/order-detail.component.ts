@@ -30,58 +30,87 @@ const LIFECYCLE = ['Placed', 'Preparing', 'OutForDelivery', 'Delivered'] as cons
       }
     } @else if (order.hasValue()) {
       @let o = order.value();
-      <header class="row">
+      <header class="order-head">
         <div>
           <h1>Order #{{ o.id }}</h1>
-          <p class="muted">{{ o.restaurantName }} · for {{ o.customerName }} · placed {{ o.placedAt | date: 'MMM d, y, h:mm a' }}</p>
+          <p class="muted">Placed {{ o.placedAt | date: 'MMM d, y, h:mm a' }}</p>
         </div>
         <app-status-badge [status]="o.status" />
       </header>
 
-      <div class="card">
-        <ol class="timeline" aria-label="Order progress">
-          @for (step of steps(o); track step.status) {
-            <li [class.done]="step.state === 'done'" [class.current]="step.state === 'current'">
-              {{ step.label }}
-            </li>
-          }
-          @if (o.status === 'Cancelled') {
-            <li class="cancelled">
-              Cancelled{{ o.cancelledAt ? ' on ' + (o.cancelledAt | date: 'MMM d, y, h:mm a') : '' }}
-              @if (o.cancellationReason) {
-                <br /><span class="muted">Reason: {{ o.cancellationReason }}</span>
+      @if (o.status === 'Cancelled') {
+        <section class="card cancelled-note" role="status">
+          <span class="cancel-icon" aria-hidden="true">✕</span>
+          <div>
+            <strong>This order was cancelled</strong>
+            @if (o.cancelledAt) {
+              <span class="muted"> on {{ o.cancelledAt | date: 'MMM d, y, h:mm a' }}</span>
+            }
+            @if (o.cancellationReason) {
+              <p class="muted">Reason: {{ o.cancellationReason }}</p>
+            }
+          </div>
+        </section>
+      } @else {
+        <section class="card">
+          <ol class="stepper" aria-label="Order progress">
+            @for (step of steps(o); track step.status; let i = $index) {
+              <li
+                class="step"
+                [class.done]="step.state === 'done'"
+                [class.current]="step.state === 'current'"
+                [attr.aria-current]="step.state === 'current' ? 'step' : null"
+              >
+                <span class="dot">{{ step.state === 'done' ? '✓' : i + 1 }}</span>
+                <span class="step-label">{{ step.label }}</span>
+              </li>
+            }
+          </ol>
+          <p class="muted small center">Updated {{ o.statusChangedAt | date: 'MMM d, y, h:mm a' }}</p>
+        </section>
+      }
+
+      <div class="order-layout">
+        <section class="card flush">
+          <h2 class="card-title">Items</h2>
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Dish</th>
+                <th class="num">Price</th>
+                <th class="num">Qty</th>
+                <th class="num">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of o.items; track item.dishId) {
+                <tr>
+                  <td>{{ item.dishName }}</td>
+                  <td class="num">{{ item.unitPrice | currency: 'INR' : 'symbol' : '1.2-2' }}</td>
+                  <td class="num">{{ item.quantity }}</td>
+                  <td class="num">{{ item.lineTotal | currency: 'INR' : 'symbol' : '1.2-2' }}</td>
+                </tr>
               }
-            </li>
-          }
-        </ol>
-      </div>
+            </tbody>
+          </table>
+          <p class="muted small card-note">Prices are the ones in force when the order was placed.</p>
+        </section>
 
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Dish</th>
-            <th class="num">Price</th>
-            <th class="num">Qty</th>
-            <th class="num">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (item of o.items; track item.dishId) {
-            <tr>
-              <td>{{ item.dishName }}</td>
-              <td class="num">{{ item.unitPrice | currency: 'INR' : 'symbol' : '1.2-2' }}</td>
-              <td class="num">{{ item.quantity }}</td>
-              <td class="num">{{ item.lineTotal | currency: 'INR' : 'symbol' : '1.2-2' }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-      <p class="muted small">Prices are the ones in force when the order was placed.</p>
-
-      <div class="card totals">
-        <div><span>Subtotal</span><span>{{ o.subtotal | currency: 'INR' : 'symbol' : '1.2-2' }}</span></div>
-        <div><span>Delivery fee</span><span>{{ o.deliveryFee | currency: 'INR' : 'symbol' : '1.2-2' }}</span></div>
-        <div class="grand"><span>Total</span><span>{{ o.total | currency: 'INR' : 'symbol' : '1.2-2' }}</span></div>
+        <aside class="card summary">
+          <h2 class="card-title">Summary</h2>
+          <dl>
+            <div><dt>Restaurant</dt><dd>{{ o.restaurantName }}</dd></div>
+            <div><dt>Customer</dt><dd>{{ o.customerName }}</dd></div>
+          </dl>
+          <div class="totals">
+            <div><span>Subtotal</span><span>{{ o.subtotal | currency: 'INR' : 'symbol' : '1.2-2' }}</span></div>
+            <div>
+              <span>Delivery fee</span>
+              <span>{{ o.deliveryFee === 0 ? 'Free' : (o.deliveryFee | currency: 'INR' : 'symbol' : '1.2-2') }}</span>
+            </div>
+            <div class="grand"><span>Total</span><span>{{ o.total | currency: 'INR' : 'symbol' : '1.2-2' }}</span></div>
+          </div>
+        </aside>
       </div>
 
       @if (o.status === 'Placed') {

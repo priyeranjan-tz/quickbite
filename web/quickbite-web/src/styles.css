@@ -501,3 +501,168 @@ select.invalid {
 .table td.actions > * + * {
   margin-left: var(--s2);
 }
+
+/* ---- Order detail ---- */
+.order-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s4);
+  margin-bottom: var(--s4);
+}
+.order-head h1 {
+  font-size: 22px;
+  margin-bottom: 0;
+}
+.order-head .badge {
+  font-size: 13px;
+  padding: 4px 12px;
+}
+.order-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--s4);
+  align-items: start;
+}
+.card.flush {
+  padding: 0;
+  overflow: hidden;
+}
+.card.flush .table {
+  border: 0;
+  border-radius: 0;
+}
+.card-title {
+  font-size: 14px;
+  padding: var(--s4) var(--s4) var(--s2);
+  margin: 0;
+}
+.card.summary .card-title {
+  padding: 0 0 var(--s3);
+}
+.card-note {
+  padding: var(--s3) var(--s4);
+  margin: 0;
+  border-top: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+.summary dl {
+  margin: 0 0 var(--s3);
+}
+.summary dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s1) 0;
+}
+.summary dt {
+  color: var(--text-muted);
+}
+.summary dd {
+  margin: 0;
+  color: var(--text);
+  font-weight: 500;
+  text-align: right;
+}
+.summary .totals {
+  max-width: none;
+  border-top: 1px solid var(--border);
+  padding-top: var(--s2);
+}
+.center {
+  text-align: center;
+  margin: var(--s3) 0 0;
+}
+
+/* Progress tracker: numbered circles joined by a line; finished steps get a tick. */
+.stepper {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: var(--s2) 0 0;
+}
+.step {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  text-align: center;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.step::before {
+  content: '';
+  position: absolute;
+  top: 15px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--border);
+}
+.step:first-child::before {
+  display: none;
+}
+.step.done::before,
+.step.current::before {
+  background: var(--primary);
+}
+.step .dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.step.done .dot {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.step.current .dot {
+  border-color: var(--primary);
+  color: var(--primary);
+  box-shadow: 0 0 0 4px var(--primary-tint);
+}
+.step.done,
+.step.current {
+  color: var(--text);
+}
+.cancelled-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  background: var(--danger-tint);
+  border-color: var(--danger);
+}
+.cancelled-note p {
+  margin: var(--s1) 0 0;
+}
+.cancel-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--danger);
+  color: #fff;
+  font-weight: 700;
+}
+
+@media (max-width: 800px) {
+  .order-layout {
+    grid-template-columns: 1fr;
+  }
+  .step-label {
+    font-size: 12px;
+  }
+}
