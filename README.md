@@ -46,6 +46,26 @@ Reset everything to a pristine database: `docker compose down -v && docker compo
 | Dishes | 1-7 Spice Route (**7 Mango Lassi is unavailable**) - 8-12 Dosa Corner - 13-17 Bombay Bites - 18-22 Delhi Darbar - 23-25 Midnight Pizzeria |
 | Customers | 1 Asha Verma - 2 Rohan Mehta - 3 Priya Nair |
 
+### Storefront (Angular web app)
+
+A browser front end for the API lives in [web/quickbite-web](web/quickbite-web). Its spec and plan are in [docs/specs/001-storefront](docs/specs/001-storefront/spec.md) and [docs/plans/001-storefront](docs/plans/001-storefront/).
+
+```bash
+# 1. the API (Development): http://localhost:5080
+dotnet run --project src/QuickBite.Api
+
+# 2. the web app: http://localhost:4200  (needs Node 22; the first run installs packages)
+cd web/quickbite-web
+npm install
+npm start
+```
+
+* **Customers:** browse restaurants and menus (vegetarian, price and category filters), fill a cart, sign up (or continue with a customer id such as `1`), place an order, follow it, and cancel it with a reason while it is still `Placed`.
+* **Restaurant managers** (`Manage` in the top bar): onboard a restaurant, open or close it, add / edit / take dishes off sale, and move an order forward by its number.
+* **CORS:** the API only answers browsers from the origins in `Cors:AllowedOrigins`; Development allows `http://localhost:4200`. To serve the app from another address, add that origin there (and change the API address in `web/quickbite-web/src/app/core/api-config.ts`).
+* **Tests / build:** `cd web/quickbite-web && npm test -- --no-watch` and `npm run build`.
+* There is **no login**, because the API has none: the app remembers "the customer I chose" in the browser, and the manager screens are open to anyone with the link. Managers look an order up by its number because the API has no "orders of a restaurant" endpoint.
+
 ---
 
 ## 2. Run the tests
@@ -185,6 +205,7 @@ tests/
 | `Delivery:FreeDeliveryThreshold` | `500` | dishes subtotal from which delivery is free |
 | `Database:MigrateOnStartup` | `false` (`true` in Development) | apply pending migrations when the API starts |
 | `Database:SeedSampleData` | `false` (`true` in Development) | insert sample data into an **empty** database |
+| `Cors:AllowedOrigins` | none (`["http://localhost:4200"]` in Development) | browser origins allowed to call the API, including on error responses; with none listed no cross-origin access is granted |
 
 Any key can be overridden with an environment variable, for example `Delivery__Fee=25`.
 
